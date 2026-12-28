@@ -4,7 +4,7 @@ name: iOS TestFlight
 # Distribution certificate, checks who signed it, and (unless dry_run) uploads it
 # to TestFlight and adds it to the internal group. mobile/RELEASE.md, TestFlight.
 # The `testflight` environment holds the credentials; restrict it to protected
-# branches with a required reviewer.
+# branches. It has no required reviewer (owner decision, 2026-12-28).
 on:
   workflow_dispatch:
     inputs:
@@ -34,9 +34,14 @@ on:
         description: 'distribute_only: invite this App Store Connect team user to the internal group (masked in logs); empty = existing testers'
         type: string
         required: false
+      public_group:
+        description: 'distribute_only: instead of the internal group, check (read-only) whether build_number can go to Yappr Public, or add it and submit it to Beta App Review'
+        type: choice
+        options: [none, check, submit]
+        default: none
 
 run-name: >-
-  iOS TestFlight ${{ inputs.variant }}${{ inputs.distribute_only && format(' distribute build {0}', inputs.build_number) || (inputs.dry_run && ' (dry run)' || '') }}
+  iOS TestFlight ${{ inputs.variant }}${{ inputs.distribute_only && format(' distribute build {0}{1}', inputs.build_number, inputs.public_group != 'none' && format(' (public {0})', inputs.public_group) || '') || (inputs.dry_run && ' (dry run)' || '') }}
 
 permissions:
   contents: read
@@ -72,7 +77,7 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Report, add to the internal group and invite testers
+      - name: Report, then add to the internal group or handle the public one
         env:
           API_PRIVATE_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_PRIVATE_KEY_BASE64 }}
           ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
@@ -80,7 +85,9 @@ jobs:
           APP_VARIANT: ${{ inputs.variant }}
           YAPPR_IOS_BUNDLE_ID: ${{ (inputs.variant == 'production' && 'pr.yap.app.beta') || (inputs.variant == 'testnet' && vars.YAPPR_IOS_BUNDLE_ID) || '' }}
           BUILD_NUMBER: ${{ inputs.build_number }}
-          BETA_GROUP: Yappr Internal
+          BETA_GROUP: ${{ inputs.public_group == 'none' && 'Yappr Internal' || 'Yappr Public' }}
+          ASC_MODE: ${{ inputs.public_group == 'none' && 'distribute' || 'public' }}
+          PUBLIC_SUBMIT: ${{ inputs.public_group == 'submit' }}
           SIGNING_NAME_DENYLIST: ${{ secrets.SIGNING_NAME_DENYLIST }}
         run: |
           set -euo pipefail
@@ -96,7 +103,7 @@ jobs:
           trap 'rm -rf "$keys"' EXIT
           printf '%s' "$API_PRIVATE_KEY_BASE64" | base64 --decode > "$keys/key.p8"
           ASC_KEY_PATH="$keys/key.p8" \
-            node scripts/asc-testflight.mjs distribute | tee -a "$GITHUB_STEP_SUMMARY"
+            node scripts/asc-testflight.mjs "$ASC_MODE" | tee -a "$GITHUB_STEP_SUMMARY"
 
   testflight:
     name: Build, sign and upload
@@ -136,10 +143,15 @@ jobs:
           # Each app record needs its own App Store profile; production and testnet share Yappr Beta's.
           HAS_IOS_APPSTORE_PROFILE_BASE64: ${{ (((inputs.variant == 'production' || inputs.variant == 'testnet') && secrets.IOS_APPSTORE_PROFILE_BASE64) || (inputs.variant == 'devnet' && secrets.IOS_APPSTORE_PROFILE_BASE64_DEVNET) || (inputs.variant == 'staging-testnet' && secrets.IOS_APPSTORE_PROFILE_BASE64_STAGING_TESTNET) || '') != '' }}
           # The denylist is read from a secret only: step headers print variables unmasked.
+          PUBLIC_GROUP: ${{ inputs.public_group }}
           DENYLIST_ONLY_AS_VARIABLE: ${{ vars.SIGNING_NAME_DENYLIST != '' && secrets.SIGNING_NAME_DENYLIST == '' }}
         run: |
           set -euo pipefail
           missing=0
+          if [[ "$PUBLIC_GROUP" != none ]]; then
+            echo '::error::public_group needs distribute_only'
+            missing=1
+          fi
           if [[ "$DENYLIST_ONLY_AS_VARIABLE" == 'true' ]]; then
             echo '::error::SIGNING_NAME_DENYLIST is set as a variable, which run logs show unmasked; store it as a testflight environment secret instead'
             missing=1

@@ -549,3 +549,94 @@ describe('distribute: an empty group gets the account holders', () => {
     assert.deepEqual(writes(r).map((c) => c.path), ['/v1/betaTesterInvitations']);
   });
 });
+
+describe('public: the external group', () => {
+  const PUBLIC_ENV = { BUILD_NUMBER: '7', BETA_GROUP: 'Yappr Public', APP_VARIANT: 'production' };
+  const LINK = 'https://testflight.apple.com/join/abc';
+  const publicRun = (overrides = [], env = {}) =>
+    run('public', [
+      ...overrides,
+      route('GET', '^/v1/apps\\?filter', ok({ data: [APP] })),
+      route('GET', '^/v1/apps/app1/betaGroups', ok({ data: [group({ name: 'Yappr Public', isInternalGroup: false, publicLinkEnabled: true, publicLink: LINK })] })),
+      route('GET', BUILD_LOOKUP, ok({ data: [build('VALID')] })),
+      route('GET', '^/v1/builds/b1/preReleaseVersion$', ok({ data: { attributes: { version: '1.0.0' } } })),
+      route('GET', '^/v1/builds/b1/buildBetaDetail$', ok({ data: { attributes: { externalBuildState: 'READY_FOR_BETA_SUBMISSION' } } })),
+      route('GET', '^/v1/betaGroups/g1/builds', ok({ data: [] })),
+      route('GET', '^/v1/apps/app1/betaAppLocalizations', ok({ data: [{ id: 'l1', attributes: { locale: 'en-US', description: 'Yappr on Dash mainnet.' } }] })),
+      route('GET', '^/v1/apps/app1/betaAppReviewDetail$', ok({ data: { attributes: { demoAccountRequired: true, demoAccountName: 'reviewer', demoAccountPassword: 'hunter2', notes: 'secret-note' } } })),
+      route('POST', ADD_BUILD, { status: 204 }),
+      route('POST', '^/v1/betaAppReviewSubmissions$', ok({ data: { attributes: { betaReviewState: 'WAITING_FOR_REVIEW' } } })),
+    ], { ...PUBLIC_ENV, ...env });
+  const writes = (r) => r.calls.filter((c) => c.method !== 'GET').map((c) => c.path);
+  const TESTNET = route('GET', '^/v1/apps/app1/betaAppLocalizations', ok({ data: [{ id: 'l1', attributes: { locale: 'en-US', description: 'This beta runs on the Dash testnet.' } }] }));
+
+  it('checks without changing anything, and prints no link, demo account or notes', () => {
+    const r = publicRun();
+    assert.equal(r.code, 0, r.out);
+    assert.deepEqual(writes(r), []);
+    assert.match(r.out, /Network: `mainnet[\s\S]*No problems found/);
+    assert.doesNotMatch(r.out + r.err, /join\/abc|hunter2|secret-note|reviewer`/);
+  });
+
+  it('adds the build and submits it for review', () => {
+    const r = publicRun([], { PUBLIC_SUBMIT: 'true' });
+    assert.equal(r.code, 0, r.out);
+    assert.deepEqual(writes(r), ['/v1/betaGroups/g1/relationships/builds', '/v1/betaAppReviewSubmissions']);
+    assert.deepEqual(r.matching('POST', /./).map((c) => c.body), [
+      { data: [{ type: 'builds', id: 'b1' }] },
+      { data: { type: 'betaAppReviewSubmissions', relationships: { build: { data: { type: 'builds', id: 'b1' } } } } },
+    ]);
+    assert.match(r.out, /Beta App Review: `WAITING_FOR_REVIEW`/);
+  });
+
+  it('only submits a build that is already in the group', () => {
+    const r = publicRun([route('GET', '^/v1/betaGroups/g1/builds', ok({ data: [{ id: 'b1' }] }))], { PUBLIC_SUBMIT: 'true' });
+    assert.equal(r.code, 0, r.out);
+    assert.deepEqual(writes(r), ['/v1/betaAppReviewSubmissions']);
+  });
+
+  it('writes nothing after a denylist hit', () => {
+    const r = publicRun([], { PUBLIC_SUBMIT: 'true', SIGNING_NAME_DENYLIST: 'yappr beta' });
+    assert.equal(r.code, 1);
+    assert.deepEqual(writes(r), []);
+  });
+
+  it('refuses to submit a mainnet build under a testnet description', () => {
+    const r = publicRun([TESTNET], { PUBLIC_SUBMIT: 'true' });
+    assert.equal(r.code, 1);
+    assert.deepEqual(writes(r), []);
+    assert.match(r.out, /en-US beta description says testnet/);
+  });
+
+  it('refuses to submit a mainnet build with testnet review details', () => {
+    for (const attributes of [{ notes: 'Use the Testnet key' }, { demoAccountName: 'testnet-reviewer' }]) {
+      const r = publicRun([route('GET', '^/v1/apps/app1/betaAppReviewDetail$', ok({ data: { attributes } }))], { PUBLIC_SUBMIT: 'true' });
+      assert.equal(r.code, 1);
+      assert.deepEqual(writes(r), []);
+      assert.match(r.out, /review details say testnet/i);
+    }
+  });
+
+  it('allows a testnet build under a testnet description', () => {
+    const r = publicRun([TESTNET], { PUBLIC_SUBMIT: 'true', APP_VARIANT: 'testnet' });
+    assert.equal(r.code, 0, r.out);
+    assert.equal(writes(r).length, 2);
+  });
+
+  it('does not submit a build twice', () => {
+    const r = publicRun([
+      route('GET', '^/v1/builds/b1/buildBetaDetail$', ok({ data: { attributes: { externalBuildState: 'WAITING_FOR_BETA_REVIEW' } } })),
+      route('GET', '^/v1/betaGroups/g1/builds', ok({ data: [{ id: 'b1' }] })),
+    ], { PUBLIC_SUBMIT: 'true' });
+    assert.equal(r.code, 0, r.out);
+    assert.deepEqual(writes(r), []);
+  });
+
+  it('refuses an internal group and a rejected build', () => {
+    const internal = publicRun([route('GET', '^/v1/apps/app1/betaGroups', ok({ data: [group({ name: 'Yappr Public' })] }))], { PUBLIC_SUBMIT: 'true' });
+    assert.equal(internal.code, 1);
+    const rejected = publicRun([route('GET', '^/v1/builds/b1/buildBetaDetail$', ok({ data: { attributes: { externalBuildState: 'BETA_REJECTED' } } }))], { PUBLIC_SUBMIT: 'true' });
+    assert.equal(rejected.code, 1);
+    assert.deepEqual([...writes(internal), ...writes(rejected)], []);
+  });
+});
