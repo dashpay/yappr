@@ -1,10 +1,9 @@
 import type { CapabilitiesDTO, TagDTO } from '@engine/api';
 
-import { config } from '~/config';
 import { syncStorage } from '~/state/storage';
 
 import { exploreSegments, shownSegment } from './explore-prefs';
-import { addRecent, clearRecent, getRecent, MAX_RECENT, removeRecent } from './recent-searches';
+import { addRecent, clearRecent, getRecent, MAX_RECENT, removeRecent, SIGNED_OUT, startRecentSearchCleanup } from './recent-searches';
 import { countLabel, tagCountLabel, tagDisplay, tagFromParam } from './tags';
 
 describe('tagFromParam', () => {
@@ -95,7 +94,7 @@ describe('recent searches', () => {
   it('is per account and survives a relaunch (MMKV)', () => {
     addRecent('alice', { kind: 'user', id: 'id1', name: 'Bob', username: 'bob' });
     expect(getRecent('bob')).toEqual([]);
-    expect(JSON.parse(syncStorage.getItem(`yappr.explore.recent.${config.network}.alice`) ?? '[]')).toHaveLength(1);
+    expect(JSON.parse(syncStorage.getItem('yappr.explore.recent.alice') ?? '[]')).toHaveLength(1);
   });
 
   it('removes one entry, or all', () => {
@@ -105,16 +104,23 @@ describe('recent searches', () => {
     expect(getRecent('alice')).toEqual([{ kind: 'query', q: 'b' }]);
     clearRecent('alice');
     expect(getRecent('alice')).toEqual([]);
-    expect(syncStorage.getItem(`yappr.explore.recent.${config.network}.alice`)).toBeNull();
+    expect(syncStorage.getItem('yappr.explore.recent.alice')).toBeNull();
+  });
+
+  it('drops the signed-out searches a build for another network left in this install', () => {
+    syncStorage.setItem('yappr.explore.recent.signed-out', JSON.stringify([{ kind: 'user', id: 'id1', name: 'Bob', username: 'bob' }]));
+    expect(getRecent(SIGNED_OUT)).toEqual([]);
+    startRecentSearchCleanup()();
+    expect(syncStorage.getItem('yappr.explore.recent.signed-out')).toBeNull();
   });
 
   it('drops malformed stored entries', () => {
     syncStorage.setItem(
-      `yappr.explore.recent.${config.network}.carol`,
+      'yappr.explore.recent.carol',
       JSON.stringify([{ kind: 'query', q: 'ok' }, { kind: 'user', id: 'x' }, { kind: 'nope' }, 'junk']),
     );
     expect(getRecent('carol')).toEqual([{ kind: 'query', q: 'ok' }]);
-    syncStorage.setItem(`yappr.explore.recent.${config.network}.dave`, '{not json');
+    syncStorage.setItem('yappr.explore.recent.dave', '{not json');
     expect(getRecent('dave')).toEqual([]);
   });
 });

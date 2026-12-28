@@ -346,8 +346,9 @@ values are never printed.
   That still stands for a store release, which `YAPPR_ALLOW_PRODUCTION` guards.
 
 To move to `pr.yap.app`: create its app record and App Store profile, store the
-profile as a secret of its own, and drop the `pr.yap.app.beta` override from the
-workflow.
+profile as a secret of its own, and in the workflow select that secret for
+`production` (the secrets check and the signing step) and drop the
+`pr.yap.app.beta` override.
 
 ### The `testflight` environment
 

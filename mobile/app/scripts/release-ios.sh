@@ -49,6 +49,10 @@ mkdir -p "$out"
 bundle_id_matches() { # <application id> <project.pbxproj>
   grep -qE "PRODUCT_BUNDLE_IDENTIFIER = \"?${1//./\\.}\"?;" "$2"
 }
+# testnet and production may share a bundle id, so the variant is read from the scheme only it has.
+scheme_matches() { # <url scheme> <Info.plist>
+  grep -qF "<string>$1</string>" "$2"
+}
 # What app.config.ts writes: YES with a compliance code, NO on the Yappr Beta record, else nothing.
 encryption_answer() { # <application id>
   if [[ -n "${YAPPR_IOS_EXPORT_COMPLIANCE_CODE:-}" ]]; then
@@ -58,7 +62,9 @@ encryption_answer() { # <application id>
   fi
 }
 application_id="$(node -p "require('./src/variants.ts').resolveIosBundleId('$APP_VARIANT', process.env.YAPPR_IOS_BUNDLE_ID)")"
+url_scheme="$(node -p "require('./src/variants.ts').VARIANTS['$APP_VARIANT'].scheme")"
 if ! bundle_id_matches "$application_id" "ios/$scheme.xcodeproj/project.pbxproj" ||
+  ! scheme_matches "$url_scheme" "ios/$scheme/Info.plist" ||
   [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "ios/$scheme/Info.plist")" != "$build_number" ]] ||
   [[ "$(/usr/libexec/PlistBuddy -c 'Print :ITSEncryptionExportComplianceCode' "ios/$scheme/Info.plist" 2>/dev/null || true)" != "${YAPPR_IOS_EXPORT_COMPLIANCE_CODE:-}" ]] ||
   [[ "$(/usr/libexec/PlistBuddy -c 'Print :ITSAppUsesNonExemptEncryption' "ios/$scheme/Info.plist" 2>/dev/null || true)" != "$(encryption_answer "$application_id")" ]]; then

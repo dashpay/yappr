@@ -1,4 +1,4 @@
-import { execFileSync } from 'child_process';
+import { execFileSync, spawnSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -260,6 +260,26 @@ describe('release-ios.sh variant guard', () => {
     expect(matches('pr.yap.app.dev', 'pr.yap.app.beta')).toBe(false);
     expect(matches('pr.yap.app', 'pr.yap.app.dev')).toBe(false);
     expect(matches('pr.yap.app.dev', 'prXyapXappXdev')).toBe(false);
+  });
+
+  it('tells a testnet project from a production one on the shared bundle id', () => {
+    const guard = /^scheme_matches\(\) \{[\s\S]*?^\}$/m.exec(script)?.[0];
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'release-ios-'));
+    const accepts = (requested: Variant, prebuilt: Variant) => {
+      const { scheme, applicationId } = VARIANTS[prebuilt];
+      const plist = path.join(dir, 'Info.plist');
+      fs.writeFileSync(plist, [scheme, applicationId, 'exp+yappr'].map((value) => `<string>${value}</string>\n`).join(''));
+      return spawnSync('bash', ['-c', `${guard}\nscheme_matches "$0" "$1"`, VARIANTS[requested].scheme, plist]).status === 0;
+    };
+    try {
+      for (const requested of Object.keys(VARIANTS) as Variant[]) {
+        for (const prebuilt of Object.keys(VARIANTS) as Variant[]) {
+          expect([requested, prebuilt, accepts(requested, prebuilt)]).toEqual([requested, prebuilt, requested === prebuilt]);
+        }
+      }
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it.each<[Variant, Record<string, string>]>([

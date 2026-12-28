@@ -47,7 +47,7 @@ function assertModerationFlagsOff(variant, env) {
 function contractFeatures(env) {
   const named = (name) => Boolean(env[`NEXT_PUBLIC_${name}_CONTRACT_ID`]?.trim())
   return {
-    messages: named('YAPPR_DM_V5') || named('YAPPR_DM'),
+    messages: (env.NEXT_PUBLIC_DM_TOPOLOGY === 'v5' && named('YAPPR_DM_V5')) || named('YAPPR_DM'),
     blocks: named('YAPPR_BLOCKS'),
     store: named('YAPPR_STOREFRONT'),
     blog: named('YAPPR_BLOG'),

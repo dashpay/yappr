@@ -24,7 +24,7 @@ import { useToastStore } from '~/ui/toast';
 import { ExploreScreen } from './ExploreScreen';
 import { useExplorePrefs } from './explore-prefs';
 import { SearchField } from './SearchField';
-import { addRecent, clearRecent, getRecent, startRecentSearchCleanup } from './recent-searches';
+import { addRecent, clearRecent, getRecent, SIGNED_OUT, startRecentSearchCleanup } from './recent-searches';
 
 jest.mock('~/engine', () => jest.requireActual('~/data/testing/fake-engine').engineModule);
 jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
@@ -129,7 +129,7 @@ beforeEach(() => {
   useExplorePrefs.setState({ segment: 'trending', trendingWindow: 'today', topWindow: 'all' });
   useSignInPrompt.setState({ open: false });
   useToastStore.setState({ current: null });
-  clearRecent('signed-out');
+  clearRecent(SIGNED_OUT);
   clearRecent(viewer.identityId);
   jest.mocked(NetInfo.useNetInfo).mockReturnValue({ isConnected: true } as ReturnType<typeof NetInfo.useNetInfo>);
 });
@@ -626,7 +626,7 @@ describe('Search', () => {
     fireEvent.press(screen.getByTestId('search-tag-dash_cashtag'));
     await act(async () => {});
     expect(app.getPathname()).toBe('/hashtag/dash_cashtag');
-    expect(getRecent('signed-out')).toEqual([{ kind: 'tag', tag: 'dash_cashtag' }]);
+    expect(getRecent(SIGNED_OUT)).toEqual([{ kind: 'tag', tag: 'dash_cashtag' }]);
   });
 
   it('says when nothing matches', async () => {
