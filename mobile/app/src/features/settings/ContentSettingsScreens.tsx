@@ -2,6 +2,7 @@ import type { SettingsDTO } from '@engine/api';
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
+import { config } from '~/config';
 import { useCapabilities, useSession } from '~/data/session';
 import { HIDE_PRIVATE_LABEL, setHidePrivate, useHideUnreadablePrivate } from '~/features/post/hidden-private';
 import { useAppearance } from '~/state/appearance';
@@ -131,7 +132,7 @@ export function PrivacySettingsScreen() {
         />
       </SettingsGroup>
 
-      {signedIn ? (
+      {signedIn && config.features.blocks ? (
         <SettingsGroup>
           <SettingsRow
             label={copy.privacy.blocked}
@@ -147,7 +148,7 @@ export function PrivacySettingsScreen() {
       ) : null}
 
       {/* Only legacy (v3) messages have read receipts; DM v5 has none (`capabilities.dm`). */}
-      {signedIn && capabilities?.dm === 'legacy' ? (
+      {signedIn && config.features.messages && capabilities?.dm === 'legacy' ? (
         <SettingsGroup>
           <SwitchRow
             label={copy.privacy.readReceipts}

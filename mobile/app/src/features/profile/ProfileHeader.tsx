@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { CalendarDaysIcon, EnvelopeIcon, LinkIcon, MapPinIcon } from 'react-native-heroicons/outline';
 
+import { config } from '~/config';
 import { openExternal } from '~/features/post/post-navigation';
 import { cn, truncateId } from '~/lib-allowlist';
 import { Avatar } from '~/ui/Avatar';
@@ -161,7 +162,7 @@ export function ProfileHeader({
               <Button label="Edit profile" variant="outline" size="sm" onPress={actions.onEdit} testID="profile-edit" />
             ) : (
               <>
-                {blocked ? null : (
+                {blocked || !config.features.messages ? null : (
                   <IconButton
                     icon={EnvelopeIcon}
                     accessibilityLabel={`Message ${profile.displayName}`}

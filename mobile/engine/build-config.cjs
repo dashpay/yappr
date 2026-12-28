@@ -2,21 +2,23 @@
 const { readFileSync } = require('node:fs')
 const path = require('node:path')
 const { parseEnv } = require('node:util')
-const { loadReleaseEnv } = require('../../scripts/release-config.cjs')
+const { assertSnapshotPins, loadReleaseEnv } = require('../../scripts/release-config.cjs')
 
 const VARIANTS = {
-  testnet: { envFile: '.env.testnet', basePath: '' },
+  // yap.pr itself. Its .env.mainnet leaves the members mainnet has not registered yet blank.
+  mainnet: { envFile: '.env.mainnet', basePath: '', network: 'mainnet' },
+  testnet: { envFile: '.env.testnet', basePath: '', network: 'testnet' },
   // D20: /staging serves the same release set; only the web handoff prefix differs.
-  'staging-testnet': { envFile: '.env.testnet', basePath: '/staging' },
-  devnet: { envFile: '.env.devnet', basePath: '/devnet' },
+  'staging-testnet': { envFile: '.env.testnet', basePath: '/staging', network: 'testnet' },
+  devnet: { envFile: '.env.devnet', basePath: '/devnet', network: 'devnet' },
   // The mobile write suite's testnet set (mobile/e2e); no website serves it.
-  e2e: { envFile: '.env.testnet-e2e', basePath: '/e2e' },
+  e2e: { envFile: '.env.testnet-e2e', basePath: '/e2e', network: 'testnet' },
 }
 
 /**
  * The archival and moderation-log flags (docs/ARCHIVE_FRONTEND.md). Only a
  * non-release variant (devnet) may carry them, and they reach its bundle like
- * any other NEXT_PUBLIC key. The official apps (testnet, staging-testnet) must
+ * any other NEXT_PUBLIC key. The official apps (mainnet, testnet, staging-testnet) must
  * have both off. This check is the engine's own and does not rely on the web
  * loader's, so it still holds if that one changes.
  */
@@ -35,16 +37,39 @@ function assertModerationFlagsOff(variant, env) {
   }
 }
 
-/** @returns {{env: Record<string, string>, storageEpoch: string, webBasePath: string, networkKey: string}} */
+/**
+ * What the build's contracts let the app offer, by the web's rules
+ * (`messagesAreAvailable`, `blocksAreAvailable`, `storefrontIsAvailable` and
+ * `blogIsAvailable`; test/unit/build-config.test.ts holds the two together).
+ * Decided at build time, so the app lays out its tabs before the engine boots.
+ * @param {Record<string, string>} env
+ */
+function contractFeatures(env) {
+  const named = (name) => Boolean(env[`NEXT_PUBLIC_${name}_CONTRACT_ID`]?.trim())
+  return {
+    messages: named('YAPPR_DM_V5') || named('YAPPR_DM'),
+    blocks: named('YAPPR_BLOCKS'),
+    store: named('YAPPR_STOREFRONT'),
+    blog: named('YAPPR_BLOG'),
+  }
+}
+
+/** The SDK's contract cache on mainnet, as next.config.js checks it: the snapshot proves the pins exist there. */
+function mainnetBundleEnv(root, env) {
+  assertSnapshotPins(JSON.parse(readFileSync(path.join(root, 'lib/contracts/bundled/mainnet.json'), 'utf8')), env)
+  return { NEXT_PUBLIC_HAS_MAINNET_BUNDLE: '1' }
+}
+
+/** @returns {{env: Record<string, string>, storageEpoch: string, webBasePath: string, networkKey: string, features: Record<'messages' | 'blocks' | 'store' | 'blog', boolean>}} */
 function variantConfig(root, variant) {
   const selected = VARIANTS[variant]
   if (!selected) throw new Error(`Unknown engine variant ${variant}; expected ${Object.keys(VARIANTS).join(', ')}`)
   const file = path.join(root, selected.envFile)
+  const { network } = selected
   const configured = variant === 'devnet'
     ? parseEnv(readFileSync(file, 'utf8'))
-    : loadReleaseEnv(file, {})
+    : loadReleaseEnv(file, {}, null, network)
   if (variant !== 'devnet') assertModerationFlagsOff(variant, configured)
-  const network = variant === 'devnet' ? 'devnet' : 'testnet'
   if (configured.NEXT_PUBLIC_NETWORK !== network) throw new Error(`${selected.envFile} must select ${network}`)
   if (configured.BASE_PATH !== undefined && configured.BASE_PATH !== selected.basePath) {
     throw new Error(`${selected.envFile} BASE_PATH must match ${selected.basePath || 'the root deployment'}`)
@@ -58,8 +83,13 @@ function variantConfig(root, variant) {
     storageEpoch,
     webBasePath: selected.basePath,
     networkKey,
+    features: contractFeatures(env),
     // The native host namespaces storage and recognises unscoped session/secret keys.
-    env: { ...env, NODE_ENV: 'production', NEXT_PUBLIC_BASE_PATH: '', NEXT_PUBLIC_STORAGE_SCOPE: '' },
+    env: {
+      ...env,
+      ...(network === 'mainnet' ? mainnetBundleEnv(root, env) : {}),
+      NODE_ENV: 'production', NEXT_PUBLIC_BASE_PATH: '', NEXT_PUBLIC_STORAGE_SCOPE: '',
+    },
   }
 }
 

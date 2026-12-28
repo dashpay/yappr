@@ -18,6 +18,7 @@ import {
   UserIcon as UserSolid,
 } from 'react-native-heroicons/solid';
 
+import { config } from '~/config';
 import { openAccountSwitcher } from '~/features/auth/AccountSwitcher';
 import { useTabBadges } from '~/state/tab-badges';
 import { badgeLabel, tabBadgeStyle } from '~/ui/Badge';
@@ -141,6 +142,8 @@ export default function TabLayout() {
         name="(messages)"
         options={{
           title: 'Messages',
+          // No tab without a messaging contract; the route stays, for nothing links to it.
+          ...(config.features.messages ? null : { href: null }),
           tabBarButtonTestID: 'tab-messages',
           tabBarIcon: tabIcon(EnvelopeOutline, EnvelopeSolid),
           tabBarBadge: badge(badges.messages),

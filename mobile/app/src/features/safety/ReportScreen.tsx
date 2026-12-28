@@ -10,6 +10,7 @@ import {
   NoSymbolIcon,
 } from 'react-native-heroicons/outline';
 
+import { config } from '~/config';
 import { cn } from '~/lib-allowlist';
 import { queryKeys } from '~/data/keys';
 import { useEngineQuery } from '~/data/queries';
@@ -531,7 +532,7 @@ function ReportSent({ author }: { author: ReportAuthor }) {
   return (
     <SheetBody testID="report-sent">
       <SheetHeading icon={CheckCircleIcon} iconColor={c.repost} title={copy.report.sentTitle} body={copy.report.sentBody} />
-      {alreadyBlocked ? null : (
+      {alreadyBlocked || !config.features.blocks ? null : (
         <Button
           label={copy.report.alsoBlock(handle)}
           variant="outline"

@@ -1,8 +1,10 @@
+import { config } from '~/config';
+
 /** The legal and community-rules summary on the consent gate. */
 export const TERMS_SUMMARY = [
   'No harassment, hate, threats or illegal content. There is zero tolerance for abuse.',
   "Reported content can be removed by the community's moderators, and abusive accounts can be banned.",
-  'You can block anyone, and report posts that break these rules.',
+  config.features.blocks ? 'You can block anyone, and report posts that break these rules.' : 'You can report posts that break these rules.',
   'What you post is public and permanent.',
 ] as const;
 
@@ -33,10 +35,14 @@ export const COMMUNITY_RULES: readonly { title: string; body: string }[] = [
       "Use Report where available to publish an on-chain report. Independent teams, elected by the community through masternode votes, can remove content and suspend or ban accounts under their charters. " +
       'Reports are public documents signed by the reporter. General questions: support@dash.org. Email does not file an on-chain report or guarantee moderator action. If a child is in danger, contact your local police.',
   },
-  {
-    title: 'Blocking',
-    body: 'You can block anyone. Their posts, replies, mentions and messages stop reaching you.',
-  },
+  ...(config.features.blocks
+    ? [
+        {
+          title: 'Blocking',
+          body: 'You can block anyone. Their posts, replies, mentions and messages stop reaching you.',
+        },
+      ]
+    : []),
   {
     title: 'Your content is public and permanent',
     body:

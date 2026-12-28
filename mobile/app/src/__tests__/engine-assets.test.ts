@@ -11,6 +11,7 @@ const expected = {
   storageEpoch: 'release-1',
   webBasePath: '/staging',
   networkKey: 'testnet-release-1-staging',
+  features: { messages: true, blocks: true, store: false, blog: false },
 };
 const manifest = { ...expected, variant: 'staging-testnet', sha256: 'bundle-hash', topology: 'v17' };
 
@@ -21,10 +22,10 @@ beforeEach(() => {
 });
 
 it('publishes the validated engine hash and native storage namespace', () => {
-  expect(engineExtra('staging-testnet')).toMatchObject({ bundleHash: 'bundle-hash', networkKey: expected.networkKey });
+  expect(engineExtra('staging-testnet')).toMatchObject({ bundleHash: 'bundle-hash', networkKey: expected.networkKey, features: expected.features });
 });
 
-it.each(['variant', 'env', 'storageEpoch', 'webBasePath', 'networkKey'])('rejects mismatched %s, even when reusing a built engine', (field) => {
+it.each(['variant', 'env', 'storageEpoch', 'webBasePath', 'networkKey', 'features'])('rejects mismatched %s, even when reusing a built engine', (field) => {
   jest.mocked(fs.readFileSync).mockReturnValue(JSON.stringify({ ...manifest, [field]: 'stale' }));
   expect(() => engineExtra('staging-testnet')).toThrow('Stale staging-testnet engine');
 });

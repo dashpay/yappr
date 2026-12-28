@@ -1,5 +1,6 @@
 import type { SettingsDTO } from '@engine/api';
 
+import { config } from '~/config';
 import { TERMS_SUMMARY } from '~/features/auth/terms-copy';
 import type { ThemePreference } from '~/state/appearance';
 
@@ -22,7 +23,7 @@ export const copy = {
   },
   signedOut: {
     title: 'Sign in',
-    description: 'Post, follow and message with your Dash identity.',
+    description: config.features.messages ? 'Post, follow and message with your Dash identity.' : 'Post and follow with your Dash identity.',
   },
 
   account: {

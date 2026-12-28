@@ -107,8 +107,21 @@ describe.each(Object.keys(VARIANTS) as Variant[])('app.config for %s (store read
 });
 
 describe('YAPPR_IOS_BUNDLE_ID (TestFlight fallback record)', () => {
-  it.each((Object.keys(VARIANTS) as Variant[]).filter((v) => v !== 'testnet'))('refuses an override for %s', (variant) => {
-    expect(() => configFor(variant, { YAPPR_IOS_BUNDLE_ID: 'org.dashfoundation.yappr.beta' })).toThrow(/testnet variant only/);
+  it.each((Object.keys(VARIANTS) as Variant[]).filter((v) => v !== 'testnet' && v !== 'production'))('refuses an override for %s', (variant) => {
+    expect(() => configFor(variant, { YAPPR_IOS_BUNDLE_ID: 'org.dashfoundation.yappr.beta' })).toThrow(/testnet and production variants only/);
+  });
+
+  it('signs the mainnet app for the Yappr Beta record, and for no other', () => {
+    const config = configFor('production', { YAPPR_IOS_BUNDLE_ID: 'pr.yap.app.beta' });
+    expect(config.ios?.bundleIdentifier).toBe('pr.yap.app.beta');
+    expect(config.ios?.config?.usesNonExemptEncryption).toBe(false);
+    expect(config.extra).toMatchObject({ variant: 'production', network: 'mainnet', iosBundleId: 'pr.yap.app.beta' });
+    expect(config.android?.package).toBe('pr.yap.app');
+    expect(config.name).toBe('Yappr');
+    expect(config.scheme).toBe('yappr');
+    for (const id of ['org.dashfoundation.yappr', 'pr.yap.app.dev', 'PR.YAP.APP.BETA']) {
+      expect(() => configFor('production', { YAPPR_IOS_BUNDLE_ID: id })).toThrow(/may only be pr\.yap\.app\.beta/);
+    }
   });
 
   it.each(Object.keys(VARIANTS) as Variant[])('keeps the %s id when unset or empty', (variant) => {
@@ -247,6 +260,25 @@ describe('release-ios.sh variant guard', () => {
     expect(matches('pr.yap.app.dev', 'pr.yap.app.beta')).toBe(false);
     expect(matches('pr.yap.app', 'pr.yap.app.dev')).toBe(false);
     expect(matches('pr.yap.app.dev', 'prXyapXappXdev')).toBe(false);
+  });
+
+  it.each<[Variant, Record<string, string>]>([
+    ['production', { YAPPR_IOS_BUNDLE_ID: 'pr.yap.app.beta' }],
+    ['production', { YAPPR_IOS_BUNDLE_ID: 'pr.yap.app.beta', YAPPR_IOS_EXPORT_COMPLIANCE_CODE: 'abc-123' }],
+    ['production', {}],
+    ['testnet', {}],
+    ['testnet', { YAPPR_IOS_BUNDLE_ID: 'org.example.yappr' }],
+    ['devnet', {}],
+    ['staging-testnet', {}],
+  ])('expects the encryption answer app.config writes for %s with %j', (variant, env) => {
+    const answer = /^encryption_answer\(\) \{[\s\S]*?^\}$/m.exec(script)?.[0];
+    const config = configFor(variant, { YAPPR_RELEASE: '1', ...env });
+    const expected = execFileSync('bash', ['-c', `${answer}\nencryption_answer "$0"`, config.ios?.bundleIdentifier ?? ''], {
+      encoding: 'utf8',
+      env: { PATH: process.env.PATH, APP_VARIANT: variant, ...env } as unknown as NodeJS.ProcessEnv,
+    }).trim();
+    const written = config.ios?.config?.usesNonExemptEncryption;
+    expect(expected).toBe(written === undefined ? '' : String(written));
   });
 });
 

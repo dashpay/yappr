@@ -190,7 +190,7 @@ side-by-side installs never compete for a link or a wallet callback.
 | `devnet` | Yappr Dev | `pr.yap.app.dev` | `yappr-dev` | `devnet` (sakura) |
 | `testnet` | Yappr Beta | `pr.yap.app.beta` | `yappr-beta` | `testnet` |
 | `e2e` | Yappr E2E | `pr.yap.app.e2e` | `yappr-e2e` | `testnet` (the write suite's own set, `.env.testnet-e2e`; never shipped) |
-| `production` | Yappr | `pr.yap.app` | `yappr` | `mainnet` (requires `YAPPR_ALLOW_PRODUCTION=1` until the Rust engine) |
+| `production` | Yappr | `pr.yap.app` | `yappr` | `mainnet` (requires `YAPPR_ALLOW_PRODUCTION=1`; its TestFlight builds are signed as `pr.yap.app.beta`, `mobile/RELEASE.md`) |
 
 Switching variants changes the bundle id, so prebuild again with
 `APP_VARIANT=testnet npm run prebuild`. Metro must then be started with the

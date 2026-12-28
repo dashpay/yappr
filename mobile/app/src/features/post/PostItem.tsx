@@ -4,6 +4,7 @@ import { isCancelledError, onlineManager } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { memo, useMemo } from 'react';
 
+import { config } from '~/config';
 import { queryKeys } from '~/data/keys';
 import { usePostRemoved } from '~/data/optimistic';
 import { useEngineQuery, type EngineRemote } from '~/data/queries';
@@ -374,10 +375,10 @@ function menuItems(
     items.push({ id: 'delete', title: `Delete ${noun}`, systemImage: 'trash', destructive: true });
   }
   if (!own) {
-    items.push(
-      { id: 'block', title: `Block ${handle}`, systemImage: 'nosign', destructive: true },
-      { id: 'report', title: `Report ${noun}`, systemImage: 'flag' },
-    );
+    if (config.features.blocks) {
+      items.push({ id: 'block', title: `Block ${handle}`, systemImage: 'nosign', destructive: true });
+    }
+    items.push({ id: 'report', title: `Report ${noun}`, systemImage: 'flag' });
   }
   return items;
 }

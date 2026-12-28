@@ -6,6 +6,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { ActionSheetIOS, RefreshControl, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { config } from '~/config';
 import { queryKeys } from '~/data/keys';
 import { useSignInPrompt } from '~/data/require-auth';
 import { useSessionStore } from '~/data/session';
@@ -458,6 +459,29 @@ describe('ProfileScreen', () => {
     expect(screen.getByText('A block list you follow hides their posts.')).toBeTruthy();
     expect(screen.queryByText('Unblock')).toBeNull();
     expect(screen.queryByTestId('profile-tabs')).toBeNull();
+  });
+
+  it('offers no message, block or store where the build has no contract for them', async () => {
+    const ids = () => (screen.getByTestId('profile-menu').props.actions as { id: string }[]).map((action) => action.id);
+    fakeEngine.method('profiles.get').mockResolvedValue(profile());
+    const all = renderProfile();
+    await flush();
+    expect(ids()).toContain('block');
+    expect(screen.getByTestId('profile-message')).toBeTruthy();
+    all.unmount();
+
+    const features = jest.replaceProperty(config, 'features', { messages: false, blocks: false, store: false, blog: false });
+    const other = renderProfile();
+    await flush();
+    expect(ids()).not.toContain('block');
+    expect(screen.queryByTestId('profile-message')).toBeNull();
+    other.unmount();
+
+    fakeEngine.method('profiles.get').mockResolvedValue(profile({ id: VIEWER, viewer: { follows: false, blocks: false, blockedBy: null, isSelf: true } }));
+    renderProfile(VIEWER, { ownTab: true });
+    await flush();
+    for (const id of ['stores', 'orders', 'my-store', 'blocked']) expect(ids()).not.toContain(id);
+    features.restore();
   });
 
   it('offers "Report @handle" where the contract takes profile reports, never on the viewer’s own profile', async () => {

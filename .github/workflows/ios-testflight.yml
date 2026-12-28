@@ -9,10 +9,10 @@ on:
   workflow_dispatch:
     inputs:
       variant:
-        description: 'APP_VARIANT'
+        description: 'APP_VARIANT. production (mainnet) and testnet share the Yappr Beta record: testers get whichever was uploaded last'
         type: choice
-        options: [testnet, devnet, staging-testnet]
-        default: testnet
+        options: [production, testnet, devnet, staging-testnet]
+        default: production
       build_number:
         description: 'CFBundleVersion; empty = this run number'
         type: string
@@ -42,7 +42,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ios-testflight-${{ inputs.variant }}
+  # production and testnet upload to one record, so they queue together.
+  group: ios-testflight-${{ inputs.variant == 'production' && 'testnet' || inputs.variant }}
   cancel-in-progress: false
 
 jobs:
@@ -77,7 +78,7 @@ jobs:
           ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
           APP_VARIANT: ${{ inputs.variant }}
-          YAPPR_IOS_BUNDLE_ID: ${{ inputs.variant == 'testnet' && vars.YAPPR_IOS_BUNDLE_ID || '' }}
+          YAPPR_IOS_BUNDLE_ID: ${{ (inputs.variant == 'production' && 'pr.yap.app.beta') || (inputs.variant == 'testnet' && vars.YAPPR_IOS_BUNDLE_ID) || '' }}
           BUILD_NUMBER: ${{ inputs.build_number }}
           BETA_GROUP: Yappr Internal
           SIGNING_NAME_DENYLIST: ${{ secrets.SIGNING_NAME_DENYLIST }}
@@ -111,13 +112,14 @@ jobs:
     env:
       APP_VARIANT: ${{ inputs.variant }}
       YAPPR_BUILD_NUMBER: ${{ inputs.build_number || github.run_number }}
-      # The override is for the testnet (Yappr Beta) record only; other variants keep their ids.
-      YAPPR_IOS_BUNDLE_ID: ${{ inputs.variant == 'testnet' && vars.YAPPR_IOS_BUNDLE_ID || '' }}
-      # The Yappr Beta record's export compliance documentation code (ITMS-90592); testnet only.
-      YAPPR_IOS_EXPORT_COMPLIANCE_CODE: ${{ inputs.variant == 'testnet' && vars.YAPPR_IOS_EXPORT_COMPLIANCE_CODE || '' }}
+      # Mainnet ships on the Yappr Beta record (pr.yap.app has none); testnet may move to another id.
+      YAPPR_IOS_BUNDLE_ID: ${{ (inputs.variant == 'production' && 'pr.yap.app.beta') || (inputs.variant == 'testnet' && vars.YAPPR_IOS_BUNDLE_ID) || '' }}
+      # The Yappr Beta record's export compliance documentation code (ITMS-90592).
+      YAPPR_IOS_EXPORT_COMPLIANCE_CODE: ${{ (inputs.variant == 'production' || inputs.variant == 'testnet') && vars.YAPPR_IOS_EXPORT_COMPLIANCE_CODE || '' }}
       APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
       APPLE_EXPECTED_ORG_NAME: ${{ vars.APPLE_EXPECTED_ORG_NAME }}
       YAPPR_COMMIT: ${{ github.sha }}
+      YAPPR_ALLOW_PRODUCTION: ${{ inputs.variant == 'production' && '1' || '' }}
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       LANG: en_US.UTF-8
       LC_ALL: en_US.UTF-8
@@ -131,8 +133,8 @@ jobs:
           HAS_APP_STORE_CONNECT_API_PRIVATE_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_PRIVATE_KEY_BASE64 != '' }}
           HAS_APPLE_DISTRIBUTION_CERTIFICATE_BASE64: ${{ secrets.APPLE_DISTRIBUTION_CERTIFICATE_BASE64 != '' }}
           HAS_APPLE_DISTRIBUTION_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_DISTRIBUTION_CERTIFICATE_PASSWORD != '' }}
-          # Each variant is its own app record and needs its own App Store profile.
-          HAS_IOS_APPSTORE_PROFILE_BASE64: ${{ ((inputs.variant == 'testnet' && secrets.IOS_APPSTORE_PROFILE_BASE64) || (inputs.variant == 'devnet' && secrets.IOS_APPSTORE_PROFILE_BASE64_DEVNET) || (inputs.variant == 'staging-testnet' && secrets.IOS_APPSTORE_PROFILE_BASE64_STAGING_TESTNET) || '') != '' }}
+          # Each app record needs its own App Store profile; production and testnet share Yappr Beta's.
+          HAS_IOS_APPSTORE_PROFILE_BASE64: ${{ (((inputs.variant == 'production' || inputs.variant == 'testnet') && secrets.IOS_APPSTORE_PROFILE_BASE64) || (inputs.variant == 'devnet' && secrets.IOS_APPSTORE_PROFILE_BASE64_DEVNET) || (inputs.variant == 'staging-testnet' && secrets.IOS_APPSTORE_PROFILE_BASE64_STAGING_TESTNET) || '') != '' }}
           # The denylist is read from a secret only: step headers print variables unmasked.
           DENYLIST_ONLY_AS_VARIABLE: ${{ vars.SIGNING_NAME_DENYLIST != '' && secrets.SIGNING_NAME_DENYLIST == '' }}
         run: |
@@ -147,7 +149,7 @@ jobs:
             APPLE_DISTRIBUTION_CERTIFICATE_PASSWORD IOS_APPSTORE_PROFILE_BASE64; do
             has="HAS_$name"
             if [[ "${!has}" != 'true' ]]; then
-              if [[ "$name" == IOS_APPSTORE_PROFILE_BASE64 && "$APP_VARIANT" != testnet ]]; then
+              if [[ "$name" == IOS_APPSTORE_PROFILE_BASE64 && "$APP_VARIANT" != testnet && "$APP_VARIANT" != production ]]; then
               name="IOS_APPSTORE_PROFILE_BASE64_$(printf '%s' "$APP_VARIANT" | tr '[:lower:]-' '[:upper:]_')"
             fi
             echo "::error::Missing secret $name in the testflight environment"
@@ -229,7 +231,7 @@ jobs:
         env:
           CERTIFICATE_BASE64: ${{ secrets.APPLE_DISTRIBUTION_CERTIFICATE_BASE64 }}
           CERTIFICATE_PASSWORD: ${{ secrets.APPLE_DISTRIBUTION_CERTIFICATE_PASSWORD }}
-          PROFILE_BASE64: ${{ (inputs.variant == 'testnet' && secrets.IOS_APPSTORE_PROFILE_BASE64) || (inputs.variant == 'devnet' && secrets.IOS_APPSTORE_PROFILE_BASE64_DEVNET) || (inputs.variant == 'staging-testnet' && secrets.IOS_APPSTORE_PROFILE_BASE64_STAGING_TESTNET) || '' }}
+          PROFILE_BASE64: ${{ ((inputs.variant == 'production' || inputs.variant == 'testnet') && secrets.IOS_APPSTORE_PROFILE_BASE64) || (inputs.variant == 'devnet' && secrets.IOS_APPSTORE_PROFILE_BASE64_DEVNET) || (inputs.variant == 'staging-testnet' && secrets.IOS_APPSTORE_PROFILE_BASE64_STAGING_TESTNET) || '' }}
         run: |
           set -euo pipefail
           signing="$RUNNER_TEMP/signing"
