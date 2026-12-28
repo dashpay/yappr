@@ -5,6 +5,7 @@ import { useState, type ReactElement } from 'react';
 import { Platform, RefreshControl, View } from 'react-native';
 import { FireIcon, HashtagIcon, TrophyIcon } from 'react-native-heroicons/outline';
 
+import { config } from '~/config';
 import { queryKeys } from '~/data/keys';
 import { useEngineQuery, usePullToRefresh } from '~/data/queries';
 import { useCapabilities } from '~/data/session';
@@ -156,7 +157,7 @@ export function ExploreScreen() {
   const header = (
     <View className={cn('gap-3 border-b px-4 pb-3', Platform.OS === 'ios' ? 'pt-1' : 'pt-3', tw.border)}>
       <SearchLauncher onPress={() => router.push('/explore/search')} />
-      <BlogsLink />
+      {config.features.blog ? <BlogsLink /> : null}
       {segments.length > 1 ? (
         <SegmentedControl
           options={segments}

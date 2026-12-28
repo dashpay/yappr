@@ -58,6 +58,7 @@ export function routeInboundLink(url: string, initial: boolean): string | null {
     webBasePath: config.webBasePath,
     allowAppRoutes: __DEV__,
     viewerId: viewerId(),
+    features: config.features,
   });
   switch (target.kind) {
     case 'route':

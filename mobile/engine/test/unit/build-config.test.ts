@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { parseEnv } from 'node:util'
@@ -24,6 +24,54 @@ describe('native release configuration', () => {
     expect(config.networkKey).toMatch(/^[\w.-]+$/)
     expect(config.env.NEXT_PUBLIC_STORAGE_SCOPE).toBe('')
     expect(config.env.STORAGE_EPOCH).toBeUndefined()
+  })
+
+  it('builds the mainnet app from .env.mainnet, with the committed contract snapshot and storage of its own', () => {
+    const file = parseEnv(readFileSync(path.join(root, '.env.mainnet'), 'utf8'))
+    const config = variantConfig(root, 'mainnet')
+    for (const [key, value] of Object.entries(file).filter(([key]) => key.startsWith('NEXT_PUBLIC_'))) {
+      expect(config.env[key]).toBe(value)
+    }
+    expect(config.env.NEXT_PUBLIC_NETWORK).toBe('mainnet')
+    expect(config.env.NEXT_PUBLIC_HAS_MAINNET_BUNDLE).toBe('1')
+    expect(config.webBasePath).toBe('')
+    expect(config.networkKey).toBe(`mainnet-${file.STORAGE_EPOCH}`)
+    expect(variantConfig(root, 'testnet').env.NEXT_PUBLIC_HAS_MAINNET_BUNDLE).toBeUndefined()
+  })
+
+  it('refuses a mainnet snapshot that does not match the pins', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'native-mainnet-'))
+    try {
+      const bundled = path.join(dir, 'lib/contracts/bundled')
+      mkdirSync(bundled, { recursive: true })
+      cpSync(path.join(root, '.env.mainnet'), path.join(dir, '.env.mainnet'))
+      expect(() => variantConfig(dir, 'mainnet')).toThrow('mainnet.json')
+      cpSync(path.join(root, 'lib/contracts/bundled/testnet.json'), path.join(bundled, 'mainnet.json'))
+      expect(() => variantConfig(dir, 'mainnet')).toThrow('exact contract pins')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  describe('contract features', () => {
+    afterEach(() => {
+      vi.unstubAllEnvs()
+      vi.resetModules()
+    })
+
+    it.each(['mainnet', 'testnet', 'staging-testnet', 'e2e', 'devnet'])('tells the %s app what the web would offer on the same env', async variant => {
+      const { env, features } = variantConfig(root, variant)
+      vi.resetModules()
+      for (const [key, value] of Object.entries(env)) vi.stubEnv(key, value)
+      const constants = await import('@/lib/constants')
+      const { blocksAreAvailable } = await import('@/lib/contract-topology')
+      expect(features).toEqual({
+        messages: constants.messagesAreAvailable(),
+        blocks: blocksAreAvailable(),
+        store: constants.storefrontIsAvailable(),
+        blog: constants.blogIsAvailable(),
+      })
+    })
   })
 
   it('keeps native storage of the staging app apart from the production app', () => {
@@ -60,7 +108,7 @@ describe('native release configuration', () => {
 
   it('has its own check, independent of the web loader, that refuses either flag on an official build', () => {
     const { assertModerationFlagsOff } = buildConfig
-    for (const variant of ['testnet', 'staging-testnet']) {
+    for (const variant of ['mainnet', 'testnet', 'staging-testnet']) {
       expect(() => assertModerationFlagsOff(variant, { NEXT_PUBLIC_MODERATION_VIEW: 'all' })).toThrow(/must not enable NEXT_PUBLIC_MODERATION_VIEW/)
       expect(() => assertModerationFlagsOff(variant, { NEXT_PUBLIC_MODERATION_LOG: '1' })).toThrow(/must not enable NEXT_PUBLIC_MODERATION_LOG/)
       expect(() => assertModerationFlagsOff(variant, { NEXT_PUBLIC_MODERATION_LOG: 'true' })).toThrow(/NEXT_PUBLIC_MODERATION_LOG/)
@@ -73,7 +121,7 @@ describe('native release configuration', () => {
   })
 
   it('builds the official apps with both moderation flags off', () => {
-    for (const variant of ['testnet', 'staging-testnet']) {
+    for (const variant of ['mainnet', 'testnet', 'staging-testnet']) {
       const { env } = variantConfig(root, variant)
       for (const key of buildConfig.MODERATION_FLAGS) expect(['', undefined]).toContain(env[key])
     }

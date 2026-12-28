@@ -42,7 +42,6 @@ export const VARIANTS = {
     name: 'Yappr',
     applicationId: 'pr.yap.app',
     scheme: 'yappr',
-    // Mainnet must own this deployment before production ships.
     webBaseUrl: 'https://yap.pr',
     network: 'mainnet',
   },
@@ -62,21 +61,33 @@ export function variantForApplicationId(applicationId: string): Variant | undefi
   );
 }
 
-/** The one variant whose iOS bundle id YAPPR_IOS_BUNDLE_ID may replace (the Yappr Beta record). */
+/** The variant whose iOS bundle id YAPPR_IOS_BUNDLE_ID may replace with one of its own. */
 export const IOS_BUNDLE_ID_OVERRIDE_VARIANT: Variant = 'testnet';
 
 /**
- * The iOS bundle id a build is signed for: the variant's own id, or, for the
- * testnet variant only, YAPPR_IOS_BUNDLE_ID when its App Store record lives
- * under another id (mobile/RELEASE.md, TestFlight). Android always keeps the
- * variant's id. Limiting the override to one variant lets src/config.ts tell
- * the variant from the native id alone. iOS bundle ids are case-insensitive, so
- * a reserved id in any case is refused.
+ * The Yappr Beta App Store record. The mainnet app reaches TestFlight on it
+ * until `pr.yap.app` has a record of its own (mobile/RELEASE.md, TestFlight),
+ * so it is the one id two variants may be signed for.
+ */
+export const BETA_RECORD_BUNDLE_ID = VARIANTS.testnet.applicationId;
+
+/**
+ * The iOS bundle id a build is signed for: the variant's own id, or
+ * YAPPR_IOS_BUNDLE_ID when its App Store record lives under another id
+ * (mobile/RELEASE.md, TestFlight): any free id for testnet, and only the Yappr
+ * Beta record for production. Android always keeps the variant's id. iOS bundle
+ * ids are case-insensitive, so a reserved id in any case is refused.
  */
 export function resolveIosBundleId(variant: Variant, override: string | undefined): string {
   if (override === undefined || override === '') return VARIANTS[variant].applicationId;
+  if (variant === 'production') {
+    if (override !== BETA_RECORD_BUNDLE_ID) {
+      throw new Error(`YAPPR_IOS_BUNDLE_ID may only be ${BETA_RECORD_BUNDLE_ID} for production, got "${override}".`);
+    }
+    return override;
+  }
   if (variant !== IOS_BUNDLE_ID_OVERRIDE_VARIANT) {
-    throw new Error(`YAPPR_IOS_BUNDLE_ID applies to the ${IOS_BUNDLE_ID_OVERRIDE_VARIANT} variant only, not ${variant}.`);
+    throw new Error(`YAPPR_IOS_BUNDLE_ID applies to the ${IOS_BUNDLE_ID_OVERRIDE_VARIANT} and production variants only, not ${variant}.`);
   }
   if (!/^[A-Za-z][A-Za-z0-9-]*(\.[A-Za-z0-9][A-Za-z0-9-]*)+$/.test(override)) {
     throw new Error(`YAPPR_IOS_BUNDLE_ID must be a reverse-DNS bundle id, got "${override}".`);

@@ -40,6 +40,8 @@ export interface LinkOptions {
    * `/following` resolve the viewer's own profile.
    */
   viewerId?: string | null;
+  /** What the build's contracts serve (`config.features`): links to the rest are unsupported. All of it when left out. */
+  features?: { messages: boolean; store: boolean; blog: boolean };
 }
 
 /** What an inbound link does. */
@@ -259,6 +261,17 @@ function pathFormRoute(path: string, q: Query): string | null | undefined {
 const SHARED_ROUTE = /^\/(post|user|hashtag|blog|item|checkout|review)\/|^\/(blogs|store|cart|orders|store-report)(?:$|\?|\/)/;
 const PROFILE_SHARED_ROUTE = /^\/settings\/(notifications|messages|username)(?:$|\?)/;
 
+const FEATURE_ROUTES = {
+  messages: /^(?:\/messages|\/settings\/messages)(?:$|[/?])/,
+  store: /^\/(?:store|item|cart|checkout|orders|review|store-report)(?:$|[/?])/,
+  blog: /^\/(?:blog|blogs)(?:$|[/?])/,
+} as const;
+
+function isServed(route: string, features: LinkOptions['features']): boolean {
+  if (!features) return true;
+  return !(['messages', 'store', 'blog'] as const).some((name) => !features[name] && FEATURE_ROUTES[name].test(route));
+}
+
 /** The launch link's route, pinned to a tab when it is a shared screen. */
 function pinColdRoute(route: string): string {
   if (SHARED_ROUTE.test(route)) return `/(home)${route}`;
@@ -305,7 +318,7 @@ export function resolveLink(url: string, options: LinkOptions): LinkTarget {
     route = allowed ? withQuery(path, parsed.query) : null;
   }
   if (route === IGNORE) return { kind: 'ignore' };
-  if (route === null) return { kind: 'unsupported', url: page };
+  if (route === null || !isServed(route, options.features)) return { kind: 'unsupported', url: page };
   return { kind: 'route', route: options.initial ? pinColdRoute(route) : route };
 }
 

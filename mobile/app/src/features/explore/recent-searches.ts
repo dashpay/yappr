@@ -1,11 +1,12 @@
 import { useSyncExternalStore } from 'react';
 
+import { config } from '~/config';
 import { lastIdentity, useSession, useSessionStore } from '~/data/session';
 import { syncStorage } from '~/state/storage';
 
 /**
  * Recent searches (PRD EXPL-08): the last 10 submitted queries and opened
- * people or tags, on this device, per account. Public data only (names and
+ * people or tags, on this device, per account; signed out, per network. Public data only (names and
  * tags anyone can read), so MMKV is fine.
  */
 export type RecentSearch =
@@ -15,7 +16,8 @@ export type RecentSearch =
 
 export const MAX_RECENT = 10;
 const KEY_PREFIX = 'yappr.explore.recent.';
-const SIGNED_OUT = 'signed-out';
+export const SIGNED_OUT = `signed-out.${config.network}`;
+const UNSCOPED_SIGNED_OUT = 'signed-out';
 
 /** The entry's identity: the same query, person or tag replaces its older copy. */
 export function recentKey(entry: RecentSearch): string {
@@ -94,9 +96,11 @@ export function getRecent(account: string): readonly RecentSearch[] {
 /**
  * Signing an account out deletes its recent searches (PRD AUTH-11): an
  * account that leaves the device's account list loses its bucket. The root
- * layout starts it once; returns the stop.
+ * layout starts it once; returns the stop. It also drops the signed-out
+ * bucket older builds kept for whatever network they were on.
  */
 export function startRecentSearchCleanup(): () => void {
+  syncStorage.removeItem(KEY_PREFIX + UNSCOPED_SIGNED_OUT);
   return useSessionStore.subscribe((state, previous) => {
     if (state.accounts === previous.accounts) return;
     const kept = new Set(state.accounts.map((account) => account.identityId));

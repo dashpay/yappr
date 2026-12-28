@@ -3,7 +3,7 @@ import type { CapabilitiesDTO, TagDTO } from '@engine/api';
 import { syncStorage } from '~/state/storage';
 
 import { exploreSegments, shownSegment } from './explore-prefs';
-import { addRecent, clearRecent, getRecent, MAX_RECENT, removeRecent } from './recent-searches';
+import { addRecent, clearRecent, getRecent, MAX_RECENT, removeRecent, SIGNED_OUT, startRecentSearchCleanup } from './recent-searches';
 import { countLabel, tagCountLabel, tagDisplay, tagFromParam } from './tags';
 
 describe('tagFromParam', () => {
@@ -105,6 +105,13 @@ describe('recent searches', () => {
     clearRecent('alice');
     expect(getRecent('alice')).toEqual([]);
     expect(syncStorage.getItem('yappr.explore.recent.alice')).toBeNull();
+  });
+
+  it('drops the signed-out searches a build for another network left in this install', () => {
+    syncStorage.setItem('yappr.explore.recent.signed-out', JSON.stringify([{ kind: 'user', id: 'id1', name: 'Bob', username: 'bob' }]));
+    expect(getRecent(SIGNED_OUT)).toEqual([]);
+    startRecentSearchCleanup()();
+    expect(syncStorage.getItem('yappr.explore.recent.signed-out')).toBeNull();
   });
 
   it('drops malformed stored entries', () => {

@@ -1,6 +1,7 @@
 import type { ConversationDTO, DmStatusDTO, MessageDTO, SettingsDTO, UserSummaryDTO } from '@engine/api';
 import { useEffect, useMemo, useRef } from 'react';
 
+import { config } from '~/config';
 import { useEngineEvent } from '~/data/events';
 import { queryKeys } from '~/data/keys';
 import { useEngineInfiniteQuery, useEngineQuery, type EngineRemote } from '~/data/queries';
@@ -180,7 +181,7 @@ export async function pollDm(): Promise<void> {
  */
 export function useMessagesBadge(): number {
   const { signedIn, viewerId } = useDmViewer();
-  const status = useDmStatus(signedIn);
+  const status = useDmStatus(signedIn && config.features.messages);
 
   useEngineEvent('dm.changed', ({ unreadTotal, unreadConversations, changedKeys, ready, error }) => {
     const previous = queryClient.getQueryData<DmStatusDTO>(queryKeys.dm.status);

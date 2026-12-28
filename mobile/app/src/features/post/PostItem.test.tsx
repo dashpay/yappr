@@ -7,6 +7,7 @@ import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { ActionSheetIOS, Alert, Share, type AlertButton } from 'react-native';
 
+import { config } from '~/config';
 import { queryKeys } from '~/data/keys';
 import { useRemovedPosts } from '~/data/optimistic';
 import { useEngineQuery } from '~/data/queries';
@@ -473,6 +474,13 @@ describe('PostItem menu', () => {
       pathname: '/post/[id]/engagements',
       params: { id: 'post-basic', kind: 'post' },
     });
+  });
+
+  it('has no Block where the build has no blocks contract', () => {
+    const features = jest.replaceProperty(config, 'features', { messages: false, blocks: false, store: false, blog: false });
+    renderPost(POSTS.basic);
+    expect(menuIds('post-basic')).toEqual(['follow', 'engagements', 'copy-link', 'share', 'report']);
+    features.restore();
   });
 
   it('unfollows the author everywhere at once', async () => {

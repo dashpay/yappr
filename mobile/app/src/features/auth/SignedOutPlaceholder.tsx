@@ -11,6 +11,7 @@ import {
   UsersIcon,
 } from 'react-native-heroicons/outline';
 
+import { config } from '~/config';
 import { cn } from '~/lib-allowlist';
 import { EmptyState } from '~/ui/EmptyState';
 import { Screen } from '~/ui/Screen';
@@ -38,7 +39,7 @@ const PLACEHOLDERS = {
   },
   profile: {
     icon: UserIcon,
-    title: 'Sign in to post, follow and message',
+    title: config.features.messages ? 'Sign in to post, follow and message' : 'Sign in to post and follow',
     description: 'You can keep browsing without an account.',
   },
 } as const;

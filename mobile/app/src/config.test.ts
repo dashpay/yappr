@@ -11,6 +11,7 @@ describe('resolveAppConfig', () => {
       applicationId: 'pr.yap.app.beta',
       appVersion: '1.2.3',
       engine: null,
+      features: { messages: true, blocks: true, store: true, blog: true },
       commit: null,
     });
   });
@@ -56,7 +57,7 @@ describe('resolveAppConfig', () => {
       ).toThrow(/Unknown application id/);
     });
 
-    it('is the testnet variant only, so a bundle built for another variant is refused', () => {
+    it('is the testnet variant under any other id, so a bundle built for another variant is refused', () => {
       expect(() =>
         resolveAppConfig('org.dashfoundation.yappr.beta', { ...extra, variant: 'devnet' }, '1.0.0'),
       ).toThrow(/Rebuild with APP_VARIANT=testnet/);
@@ -66,6 +67,33 @@ describe('resolveAppConfig', () => {
       expect(() => resolveAppConfig('pr.yap.app.dev', { ...extra, iosBundleId: 'pr.yap.app.dev' }, '1.0.0')).toThrow(
         /Rebuild with APP_VARIANT=devnet/,
       );
+    });
+  });
+
+  describe('the mainnet build on the Yappr Beta record', () => {
+    const features = { messages: false, blocks: false, store: false, blog: false };
+    const extra = { variant: 'production', iosBundleId: 'pr.yap.app.beta', engine: { features } };
+
+    it('is production, with what its contracts serve', () => {
+      expect(resolveAppConfig('pr.yap.app.beta', extra, '1.0.0')).toMatchObject({
+        variant: 'production',
+        network: 'mainnet',
+        scheme: 'yappr',
+        webBaseUrl: 'https://yap.pr',
+        features,
+      });
+    });
+
+    it('refuses a production bundle that was not built for that record', () => {
+      for (const iosBundleId of [undefined, 'pr.yap.app']) {
+        expect(() => resolveAppConfig('pr.yap.app.beta', { ...extra, iosBundleId }, '1.0.0')).toThrow(
+          /Rebuild with APP_VARIANT=testnet/,
+        );
+      }
+    });
+
+    it('leaves the testnet build on that record testnet', () => {
+      expect(resolveAppConfig('pr.yap.app.beta', { variant: 'testnet', iosBundleId: 'pr.yap.app.beta' }, '1.0.0').network).toBe('testnet');
     });
   });
 

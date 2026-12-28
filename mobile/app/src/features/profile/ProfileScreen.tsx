@@ -17,6 +17,7 @@ import { queryKeys } from '~/data/keys';
 import { readErrorMessage } from '~/data/read-error';
 import { useEngineInfiniteQuery, useEngineQuery, usePullToRefresh } from '~/data/queries';
 import { useRequireAuth } from '~/data/require-auth';
+import { config } from '~/config';
 import { lastIdentity, useCapabilities, useSession } from '~/data/session';
 import { sendWrite } from '~/data/writes';
 import { appendLog, errorMessage } from '~/engine/logs';
@@ -355,10 +356,14 @@ export function ProfileScreen({ idOrName, ownTab = false, requestedTab }: Profil
   // Header-bar menus (PRD PROF-05, PROF-13).
   const ownMenu: MenuItem[] = [
     { id: 'bookmarks', title: 'Bookmarks', systemImage: 'bookmark' },
-    { id: 'stores', title: 'Stores', systemImage: 'bag' },
-    { id: 'orders', title: 'My orders', systemImage: 'shippingbox' },
-    { id: 'my-store', title: 'My store', systemImage: 'storefront' },
-    { id: 'blocked', title: 'Blocked accounts', systemImage: 'nosign' },
+    ...(config.features.store
+      ? [
+          { id: 'stores', title: 'Stores', systemImage: 'bag' },
+          { id: 'orders', title: 'My orders', systemImage: 'shippingbox' },
+          { id: 'my-store', title: 'My store', systemImage: 'storefront' },
+        ]
+      : []),
+    ...(config.features.blocks ? [{ id: 'blocked', title: 'Blocked accounts', systemImage: 'nosign' }] : []),
     { id: 'settings', title: 'Settings', systemImage: 'gearshape' },
     { id: 'share', title: 'Share profile', systemImage: 'square.and.arrow.up' },
     ...(accounts.length > 1 ? [{ id: 'switch', title: 'Switch account', systemImage: 'person.2' }] : []),
@@ -366,7 +371,7 @@ export function ProfileScreen({ idOrName, ownTab = false, requestedTab }: Profil
   const otherMenu: MenuItem[] = [
     { id: 'share', title: 'Share profile', systemImage: 'square.and.arrow.up' },
     { id: 'copy', title: 'Copy profile link', systemImage: 'link' },
-    ...(blockedByList
+    ...(blockedByList || !config.features.blocks
       ? []
       : [
           blockBusy

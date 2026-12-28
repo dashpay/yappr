@@ -18,6 +18,7 @@ on:
       - 'tsconfig.json'
       - 'package-lock.json'
       - '.env.devnet'
+      - '.env.mainnet'
       - '.env.testnet'
       - '.env.testnet-e2e'
       - 'scripts/release-config.cjs'
@@ -34,6 +35,7 @@ on:
       - 'tsconfig.json'
       - 'package-lock.json'
       - '.env.devnet'
+      - '.env.mainnet'
       - '.env.testnet'
       - '.env.testnet-e2e'
       - 'scripts/release-config.cjs'
@@ -82,7 +84,7 @@ jobs:
       - name: Unit tests
         run: npm test
 
-      - name: Build bundles (testnet, staging-testnet, e2e, devnet)
+      - name: Build bundles (mainnet, testnet, staging-testnet, e2e, devnet)
         run: npm run build
 
       - name: Upload bundle manifests

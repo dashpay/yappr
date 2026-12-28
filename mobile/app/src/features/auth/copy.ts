@@ -1,5 +1,7 @@
 import { Platform } from 'react-native';
 
+import { config } from '~/config';
+
 /**
  * Onboarding and sign-in copy (UX_SPEC §5.1). Strings marked (web) there
  * started as the web app's; mobile owns its copy (UX_SPEC §5).
@@ -128,7 +130,7 @@ export const copy = {
   wallet: {
     title: 'Wallet connection',
     intro: 'What your Dash wallet lets Yappr do for this account. To end it everywhere, remove Yappr in your wallet.',
-    scope: { yappr: 'Post, like, follow and message', 'dash-profile': 'Edit your Dash profile' },
+    scope: { yappr: config.features.messages ? 'Post, like, follow and message' : 'Post, like and follow', 'dash-profile': 'Edit your Dash profile' },
     thisPhone: 'This phone',
     left: (left: string, total: string) => `${left} of ${total} left`,
     upTo: (total: string) => `Up to ${total}`,
@@ -145,7 +147,7 @@ export const copy = {
     body: 'Yappr needs to add keys to your identity. Your wallet signs this once.',
     list: 'Keys to be added:',
     authKey: 'Sign posts and likes',
-    encryptionKey: 'Encrypt your messages',
+    encryptionKey: config.features.messages ? 'Encrypt your messages' : 'Read and write private posts',
     continue: 'Continue in wallet',
     qrHint: 'Scan this code with the same wallet to add the keys.',
     still: "Still confirming. We'll keep checking.",

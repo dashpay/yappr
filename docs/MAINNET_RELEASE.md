@@ -179,11 +179,10 @@ Wallet sign-in on mainnet is not covered by any automated check.
   publisher keeps publishing the testnet release until it is rebuilt with
   `docker compose up -d --build`. It then republishes once, even if master
   has not moved.
-- **Yappr Beta**, the testnet mobile variant, opens and shares web links under
-  `https://yap.pr` (`mobile/app/src/variants.ts`). Those now land on the
-  mainnet site, which has none of testnet's posts or profiles. Installed
-  builds cannot be changed; a later Beta build can point at
-  `https://yap.pr/staging`.
+- **Yappr Beta** builds up to 2026-12-18 are testnet, but open and share web
+  links under `https://yap.pr`, now the mainnet site. The iOS TestFlight
+  workflow's `production` variant replaces them with the mainnet app
+  ([mobile/RELEASE.md](../mobile/RELEASE.md#mainnet-on-the-yappr-beta-record)).
 - **Monitoring variables.** Mainnet's social contract allows only its owner
   as charter leader until `MONITOR_CHARTER_LEADERS` names `production`
   leaders, so a team that applies (possible from 2026-12-22T00:49:36Z) raises
@@ -207,8 +206,9 @@ from the owner identity as a member of the same group:
    on chain holds exactly the pinned members.
 4. `npm run build:mainnet`, then commit `.env.mainnet` and
    `lib/contracts/bundled/mainnet.json` together and merge.
+5. Upload a new `production` TestFlight build: the mobile app pins the same members.
 
-Do steps 1 to 4 for every contract a registration run added, in one change:
+Do steps 1 to 5 for every contract a registration run added, in one change:
 the group gains a member the moment its contract is registered, and from then
 until the site pins it the deployed site refuses **new wallet sign-ins**
 (sessions already signed in keep working). Register and merge close together.

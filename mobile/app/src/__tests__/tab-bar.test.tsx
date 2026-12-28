@@ -1,6 +1,7 @@
 import { act, renderRouter, screen } from 'expo-router/testing-library';
 import { Dimensions, Platform, StyleSheet } from 'react-native';
 
+import { config } from '~/config';
 import { useOnboarding } from '~/features/auth/onboarding';
 import { tabBadgeStyle } from '~/ui/Badge';
 
@@ -41,5 +42,19 @@ describe('tab bar badges (NOTIF-03, DM-13)', () => {
       expect(badge.props.allowFontScaling).toBe(false);
       expect(StyleSheet.flatten(badge.props.style)).toMatchObject(tabBadgeStyle(2));
     }
+  });
+});
+
+describe('the Messages tab', () => {
+  it('is there with a messaging contract, and gone without one', async () => {
+    await renderTabs();
+    expect(screen.getByTestId('tab-messages')).toBeTruthy();
+    screen.unmount();
+
+    const features = jest.replaceProperty(config, 'features', { messages: false, blocks: false, store: false, blog: false });
+    await renderTabs();
+    expect(screen.queryByTestId('tab-messages')).toBeNull();
+    expect(screen.getByTestId('tab-notifications')).toBeTruthy();
+    features.restore();
   });
 });

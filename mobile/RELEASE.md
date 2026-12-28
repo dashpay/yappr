@@ -20,12 +20,13 @@ and in the Play Console.
 | `devnet` | Yappr Dev | `pr.yap.app.dev` | amber "DEV" | devnet (sakura) |
 | `staging-testnet` | Yappr Staging | `pr.yap.app.staging` | blue "BETA" | testnet (release set, `/staging` handoffs) |
 | `testnet` | Yappr Beta | `pr.yap.app.beta` | blue "BETA" | testnet |
-| `production` | Yappr | `pr.yap.app` | none | mainnet; refused until the Rust engine (`YAPPR_ALLOW_PRODUCTION=1` overrides) |
+| `production` | Yappr | `pr.yap.app`; on TestFlight `pr.yap.app.beta` ([below](#mainnet-on-the-yappr-beta-record)) | none | mainnet, as `https://yap.pr`; needs `YAPPR_ALLOW_PRODUCTION=1` |
 
 Release configuration is shared with the web's fail-closed validator:
 
 | Variant | Authoritative public env | Web handoffs and wallet HTTPS return |
 | --- | --- | --- |
+| `production` | committed `.env.mainnet` and `lib/contracts/bundled/mainnet.json` | `https://yap.pr` |
 | `staging-testnet` | committed `.env.testnet` (D20) | `https://yap.pr/staging` |
 | `testnet` | committed `.env.testnet` | `https://yap.pr` |
 | `devnet` | committed `.env.devnet` | `https://yap.pr/devnet` |
@@ -56,6 +57,13 @@ Universal/App Links must use the same deployment prefix; enabling verified
 links still needs the owner's Team ID and distribution signing fingerprints
 and matching `.well-known` association files. HTTPS-to-scheme return works
 without those associations. The legacy root may remain 404 until cut-over.
+
+A release may ship before all its contracts are registered
+([docs/MAINNET_RELEASE.md](../docs/MAINNET_RELEASE.md)). The engine manifest's
+`features` say which exist, and the app offers nothing that needs a missing one:
+no Messages tab without DM v5, no blocking without blocks, no Stores or Blogs
+without theirs. When a contract joins `.env.mainnet`, upload a new build: until
+then installed builds refuse **new wallet sign-ins**, as the deployed site does.
 
 Rebuild the engine explicitly after changing release env files; app config
 rejects a stale manifest before prebuild starts.
@@ -105,8 +113,8 @@ dark surface (`#171717`) in dark mode.
     modules as precompiled frameworks with empty privacy bundles, so the app
     manifest declares their reasons. Check the first TestFlight upload's
     email for ITMS-91053/91061.
-  - Export compliance (COMPLIANCE C8): without a code a testnet build
-    writes `ITSAppUsesNonExemptEncryption = NO` (standard algorithms, France
+  - Export compliance (COMPLIANCE C8): without a code a build for the
+    Yappr Beta record (testnet, and mainnet on TestFlight) writes `ITSAppUsesNonExemptEncryption = NO` (standard algorithms, France
     excluded on Yappr Beta: no documentation needed), so App Store Connect
     asks nothing. Other variants write neither key and answer per build
     until their record's answers are confirmed. When interactive EAS asks
@@ -271,7 +279,7 @@ other than the 27.2 release, build 27B52), in the `testflight` environment. Inpu
 
 | Input | Default | What |
 | --- | --- | --- |
-| `variant` | `testnet` | `testnet`, `devnet` or `staging-testnet` |
+| `variant` | `production` | `production` (mainnet), `testnet`, `devnet` or `staging-testnet` |
 | `build_number` | the run number | `CFBundleVersion`; must be new for the app record |
 | `dry_run` | `true` | build, sign, export and run the signing gate, but don't upload |
 | `what_to_test` | `New beta build.` | TestFlight "What to Test" |
@@ -288,7 +296,7 @@ the signing gate, and then, unless `dry_run`:
    key (never an Apple ID or an Xcode account);
 2. waits up to 45 minutes for processing (`scripts/asc-testflight.mjs`, the
    API key's JWT);
-3. a testnet build without a compliance code already answers
+3. a build for Yappr Beta without a compliance code already answers
    `ITSAppUsesNonExemptEncryption = NO`, so nothing is attached. A build that
    declares YES gets an existing **approved, non-exempt** export compliance
    declaration with the standard-algorithm answers. It never creates one,
@@ -321,6 +329,27 @@ All of it goes to the run summary. Every value is checked against the
 denylist before it is printed, and a hit prints the field's label only. Secret
 values are never printed.
 
+### Mainnet on the Yappr Beta record
+
+`pr.yap.app` has no App Store Connect record or App Store profile yet, so a
+`production` run signs the mainnet app as `pr.yap.app.beta` and uploads it to
+**Yappr Beta**, with that record's profile, testers and compliance answers.
+
+- Testers get it as an update of the app they have. It starts signed out:
+  storage is separate per network, and testnet's data stays on the device unused.
+- `testnet` runs upload to the same record, and testers get whichever build is
+  newest. Run one only to put testers back on testnet on purpose.
+- Only the iOS bundle id is borrowed. The name (Yappr), icon, scheme (`yappr`),
+  links and wallet return are the production variant's.
+- ADR-001 E1 asks for the Rust engine before mainnet, because the WebView engine
+  holds the signed-in account's keys in its JavaScript heap, as the website does.
+  That still stands for a store release, which `YAPPR_ALLOW_PRODUCTION` guards.
+
+To move to `pr.yap.app`: create its app record and App Store profile, store the
+profile as a secret of its own, and in the workflow select that secret for
+`production` (the secrets check and the signing step) and drop the
+`pr.yap.app.beta` override.
+
 ### The `testflight` environment
 
 Restrict it to `master` and add a required reviewer. `staging` stays allowed only until in-flight builds dispatched from it finish.
@@ -333,19 +362,21 @@ Values are never committed.
 | `APP_STORE_CONNECT_API_PRIVATE_KEY_BASE64` | secret | `base64 -i AuthKey_<id>.p8` |
 | `APPLE_DISTRIBUTION_CERTIFICATE_BASE64` | secret | `base64 -i distribution.p12`: the team's Apple Distribution certificate and key |
 | `APPLE_DISTRIBUTION_CERTIFICATE_PASSWORD` | secret | the `.p12` password |
-| `IOS_APPSTORE_PROFILE_BASE64` | secret | `base64 -i <profile>.mobileprovision`: the App Store profile for the `testnet` bundle id |
+| `IOS_APPSTORE_PROFILE_BASE64` | secret | `base64 -i <profile>.mobileprovision`: the App Store profile for `pr.yap.app.beta`, used by `production` and `testnet` |
 | `IOS_APPSTORE_PROFILE_BASE64_DEVNET`, `IOS_APPSTORE_PROFILE_BASE64_STAGING_TESTNET` | secret | the same for the `devnet` and `staging-testnet` records, needed only to run those variants |
 | `APPLE_TEAM_ID` | variable | `44RJ69WHFF` |
 | `APPLE_EXPECTED_ORG_NAME` | variable | `The Dash Foundation, Inc.` |
 | `SIGNING_NAME_DENYLIST` | secret | optional; comma-separated names that must never appear in signing metadata. A secret, not a variable: run logs print variables unmasked, and the run refuses a variable-only denylist |
 | `YAPPR_IOS_BUNDLE_ID` | variable | optional, `testnet` runs only; see below |
-| `YAPPR_IOS_EXPORT_COMPLIANCE_CODE` | variable | optional, `testnet` runs only: the code of the app record's approved export compliance documentation (App Store Connect → App Information → App Encryption Documentation). Set, the build declares non-exempt encryption with that code; unset, it declares `ITSAppUsesNonExemptEncryption = NO` (standard algorithms, France excluded) |
+| `YAPPR_IOS_EXPORT_COMPLIANCE_CODE` | variable | optional, `production` and `testnet` runs: the code of the app record's approved export compliance documentation (App Store Connect → App Information → App Encryption Documentation). Set, the build declares non-exempt encryption with that code; unset, it declares `ITSAppUsesNonExemptEncryption = NO` (standard algorithms, France excluded) |
 
 **Bundle id fallback.** If the App Store record has to live under another id
 (for example `org.dashfoundation.yappr.beta`), set `YAPPR_IOS_BUNDLE_ID` and
-upload a profile for that id. The workflow applies it to `testnet` runs only. It changes the iOS bundle id only (Android keeps
-the variant's package), must be reverse-DNS and may not be another variant's
-id. The build records it in `extra.iosBundleId`, and `src/config.ts` accepts
+upload a profile for that id. The workflow applies it to `testnet` runs only,
+and `production` runs stay on `pr.yap.app.beta` with the same profile secret,
+so give the new id's profile a secret of its own in the workflow first. It
+changes the iOS bundle id only (Android keeps the variant's package), must be
+reverse-DNS and may not be another variant's id. The build records it in `extra.iosBundleId`, and `src/config.ts` accepts
 that native id for the variant it was built for; the scheme, web links,
 wallet return and engine stay the variant's.
 

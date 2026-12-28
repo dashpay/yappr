@@ -4,7 +4,7 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
 import brand from '../../public/brand/brand.json';
 import pkg from './package.json';
 import { engineExtra } from './plugins/engine-assets';
-import { isVariant, resolveIosBundleId, VARIANTS, type Variant } from './src/variants.ts';
+import { BETA_RECORD_BUNDLE_ID, isVariant, resolveIosBundleId, VARIANTS, type Variant } from './src/variants.ts';
 
 /**
  * APP_VARIANT picks the build variant at prebuild/start/export time; the
@@ -21,9 +21,10 @@ function resolveVariant(raw: string | undefined): Variant {
       `Unknown APP_VARIANT "${value}". Expected one of: ${Object.keys(VARIANTS).join(', ')}.`,
     );
   }
-  // Mainnet needs the Rust engine (ADR-001 E1/E6); keep it from being built by accident.
+  // ADR-001 E1/E6 wants the Rust engine before a mainnet store release. The iOS TestFlight workflow
+  // opts in; this keeps every other build from reaching mainnet by accident.
   if (value === 'production' && process.env.YAPPR_ALLOW_PRODUCTION !== '1') {
-    throw new Error('APP_VARIANT=production is not buildable yet. Set YAPPR_ALLOW_PRODUCTION=1 to override.');
+    throw new Error('APP_VARIANT=production builds the mainnet app. Set YAPPR_ALLOW_PRODUCTION=1 to build it on purpose (mobile/RELEASE.md).');
   }
   return value;
 }
@@ -122,8 +123,8 @@ const RELEASE_ATS = { NSAppTransportSecurity: { NSAllowsArbitraryLoads: false } 
  * algorithms that iOS does not provide (secp256k1, XChaCha20-Poly1305, AES-GCM)
  * from libraries. Outside France that needs no export compliance documentation,
  * which is what `ITSAppUsesNonExemptEncryption = NO` declares. The owner gave
- * those answers for the testnet record (Yappr Beta) only, so only testnet builds
- * declare NO; other records answer per build until confirmed. Once a record has approved
+ * those answers for the Yappr Beta record only, so only builds for it (testnet, and
+ * mainnet's TestFlight builds) declare NO; other records answer per build until confirmed. Once a record has approved
  * documentation (the French declaration), its code is configured and the build
  * declares YES with it: YES without the code is refused at upload (ITMS-90592).
  */
@@ -166,7 +167,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         dark: `${icons}/ios-dark.png`,
         tinted: `${icons}/ios-tinted.png`,
       },
-      ...(exportComplianceCode || variant === 'testnet'
+      ...(exportComplianceCode || variant === 'testnet' || iosBundleId === BETA_RECORD_BUNDLE_ID
         ? { config: { usesNonExemptEncryption: exportComplianceCode !== undefined } }
         : null),
       privacyManifests: PRIVACY_MANIFEST,

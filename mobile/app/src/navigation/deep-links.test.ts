@@ -269,3 +269,29 @@ describe('yapprPostLink: post links in post text', () => {
     expect(yapprPostLink(url, webBasePath)).toBeNull();
   });
 });
+
+describe('links to what the build has no contract for', () => {
+  const socialOnly: LinkOptions = { ...release, features: { messages: false, store: false, blog: false } };
+
+  it.each([
+    ['https://yap.pr/messages'],
+    [`https://yap.pr/messages?startConversation=${X}`],
+    ['https://yap.pr/settings?section=messages'],
+    [`https://yap.pr/blog?blog=${X}`],
+    [`https://yap.pr/store?id=${X}`],
+    ['https://yap.pr/orders'],
+  ])('%s is unsupported there, and a route where the contract is', (url) => {
+    expect(resolveLink(url, release).kind).toBe('route');
+    expect(resolveLink(url, { ...release, features: { messages: true, store: true, blog: true } }).kind).toBe('route');
+    expect(resolveLink(url, socialOnly).kind).toBe('unsupported');
+  });
+
+  it.each([
+    [`https://yap.pr/post?id=${X}`, `/post/${X}`],
+    [`https://yap.pr/user?id=${X}`, `/user/${X}`],
+    ['https://yap.pr/settings?section=privacy', '/settings/privacy'],
+    ['https://yap.pr/hashtag?tag=store', '/hashtag/store'],
+  ])('%s still opens', (url, route) => {
+    expect(resolveLink(url, socialOnly)).toMatchObject({ kind: 'route', route });
+  });
+});

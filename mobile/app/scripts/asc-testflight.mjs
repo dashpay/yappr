@@ -159,7 +159,7 @@ const COMPLIANCE_MANUAL = [
   'Available on the French App Store? The owner decides (COMPLIANCE.md C8: French declaration filed, or France excluded).',
 ];
 
-// Without a compliance code a testnet Info.plist answers NO (standard algorithms, no French store) and
+// Without a compliance code a Yappr Beta Info.plist answers NO (standard algorithms, no French store) and
 // nothing is attached. A build that declares YES needs an approved declaration: the truthful
 // answers are known except one, availability on the French store, which is the owner's call
 // (COMPLIANCE.md C8). So a declaration is only reused, never created: the approved ones with the

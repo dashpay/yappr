@@ -12,6 +12,7 @@ import {
   UserGroupIcon,
 } from 'react-native-heroicons/outline';
 
+import { config } from '~/config';
 import { useCapabilities, useSession } from '~/data/session';
 import { accountName } from '~/features/auth/accounts';
 import { NetworkChipButton } from '~/features/network/NetworkChipButton';
@@ -120,7 +121,7 @@ export function SettingsScreen() {
           onPress={go('/settings/privacy')}
           testID="settings-privacy"
         />
-        {signedIn && capabilities?.dm === 'v5' ? (
+        {signedIn && config.features.messages && capabilities?.dm === 'v5' ? (
           <SettingsRow
             label={copy.sections.messages}
             icon={EnvelopeIcon}

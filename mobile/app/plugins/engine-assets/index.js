@@ -29,8 +29,7 @@ const CSP = require('../../src/engine/csp.json').policy;
 const distDir = (engineVariant) => path.join(ENGINE_DIR, 'dist', engineVariant);
 
 /**
- * The engine variant for an app variant. There is no mainnet engine yet;
- * production builds are refused by app.config.ts until there is.
+ * The engine variant for an app variant.
  * @param {string} appVariant
  */
 const engineVariantFor = (appVariant) => (appVariant === 'production' ? 'mainnet' : appVariant);
@@ -42,11 +41,11 @@ const engineVariantFor = (appVariant) => (appVariant === 'production' ? 'mainnet
  */
 function engineExtra(appVariant) {
   const engineVariant = engineVariantFor(appVariant);
-  const expected = appVariant === 'production' ? null : variantConfig(path.resolve(ENGINE_DIR, '../..'), engineVariant);
+  const expected = variantConfig(path.resolve(ENGINE_DIR, '../..'), engineVariant);
   const file = path.join(distDir(engineVariant), 'manifest.json');
   if (!fs.existsSync(file)) return null;
   const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
-  if (manifest.variant !== engineVariant || (expected && ['env', 'storageEpoch', 'webBasePath', 'networkKey'].some((key) => JSON.stringify(manifest[key]) !== JSON.stringify(expected[key])))) {
+  if (manifest.variant !== engineVariant || ['env', 'storageEpoch', 'webBasePath', 'networkKey', 'features'].some((key) => JSON.stringify(manifest[key]) !== JSON.stringify(expected[key]))) {
     throw new Error(`Stale ${engineVariant} engine; rebuild with node mobile/engine/build.mjs --variant ${engineVariant}.`);
   }
   const network = manifest.env.NEXT_PUBLIC_NETWORK ?? 'testnet';
@@ -58,6 +57,7 @@ function engineExtra(appVariant) {
     // The storage namespace (ENGINE.md §9.1): a renamed or wiped devnet starts empty.
     networkKey: manifest.networkKey,
     topology: manifest.topology,
+    features: manifest.features,
     // Dev only: serve dist/<variant> (npm run engine:serve) and the app reads the engine from there.
     // Omitted rather than null: a null in `extra` reaches the app as `{}`.
     ...(process.env.YAPPR_ENGINE_DEV_URL ? { devUrl: process.env.YAPPR_ENGINE_DEV_URL } : {}),

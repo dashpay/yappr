@@ -258,6 +258,23 @@ describe('Settings root (SET-01)', () => {
     expect(screen.queryByTestId('settings-messages')).toBeNull();
   });
 
+  it('has no Messages, blocked accounts or read receipts where the build has no contract for them', async () => {
+    const features = jest.replaceProperty(config, 'features', { messages: false, blocks: false, store: false, blog: false });
+    for (const dm of ['v5', 'legacy']) {
+      fakeEngine.setStatus({ info: { capabilities: { dm } as CapabilitiesDTO } });
+      const root = renderScreen(<SettingsScreen />);
+      expect(screen.queryByTestId('settings-messages')).toBeNull();
+      expect(byId('settings-privacy')).toBeTruthy();
+      root.unmount();
+      const privacy = renderScreen(<PrivacySettingsScreen />);
+      await settle();
+      expect(byId('privacy-media-gate')).toBeTruthy();
+      for (const id of ['privacy-blocked', 'privacy-block-lists', 'privacy-read-receipts']) expect(screen.queryByTestId(id)).toBeNull();
+      privacy.unmount();
+    }
+    features.restore();
+  });
+
   it('shows the theme it applies', () => {
     useAppearance.setState({ theme: 'dark' });
     renderScreen(<SettingsScreen />);
