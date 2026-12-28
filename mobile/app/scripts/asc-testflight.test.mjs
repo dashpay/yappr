@@ -617,6 +617,13 @@ describe('public: the external group', () => {
     }
   });
 
+  it('refuses to submit while the public link is off', () => {
+    const r = publicRun([route('GET', '^/v1/apps/app1/betaGroups', ok({ data: [group({ name: 'Yappr Public', isInternalGroup: false, publicLinkEnabled: false })] }))], { PUBLIC_SUBMIT: 'true' });
+    assert.equal(r.code, 1);
+    assert.deepEqual(writes(r), []);
+    assert.match(r.out, /public link is off/);
+  });
+
   it('allows a testnet build under a testnet description', () => {
     const r = publicRun([TESTNET], { PUBLIC_SUBMIT: 'true', APP_VARIANT: 'testnet' });
     assert.equal(r.code, 0, r.out);

@@ -537,6 +537,7 @@ async function publicGroup() {
   field('Build in group', inGroup ? 'yes' : 'no');
 
   const problems = [];
+  if (!group.attributes.publicLinkEnabled) problems.push('the group\'s public link is off');
   if (build.attributes.processingState !== 'VALID') problems.push(`the build is ${build.attributes.processingState}`);
   if (![...EXTERNAL_REVIEW_STATES, 'READY_FOR_BETA_SUBMISSION'].includes(state)) problems.push(`the build's external state is ${state ?? 'unknown'}`);
   const descriptions = await listAll(`/v1/apps/${app.id}/betaAppLocalizations?limit=200`);
