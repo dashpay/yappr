@@ -283,6 +283,9 @@ other than the 27.2 release, build 27B52), in the `testflight` environment. Inpu
 | `build_number` | the run number | `CFBundleVersion`; must be new for the app record |
 | `dry_run` | `true` | build, sign, export and run the signing gate, but don't upload |
 | `what_to_test` | `New beta build.` | TestFlight "What to Test" |
+| `distribute_only` | `false` | skip the build: add `build_number` to Yappr Internal and send invites |
+| `tester_email` | empty | `distribute_only`: a team user to invite to Yappr Internal |
+| `public_group` | `none` | `distribute_only`: `check` or `submit` the build for Yappr Public instead |
 
 It prebuilds and archives with `scripts/release-ios.sh archive`, signing the
 app target only (`CODE_SIGN_STYLE=Manual`, `DEVELOPMENT_TEAM`, `CODE_SIGN_IDENTITY
@@ -352,7 +355,8 @@ profile as a secret of its own, and in the workflow select that secret for
 
 ### The `testflight` environment
 
-Restrict it to `master` and add a required reviewer. `staging` stays allowed only until in-flight builds dispatched from it finish.
+Restrict it to `master`. It has no required reviewer (owner decision, 2026-12-28), so a dispatch
+from an allowed branch builds and uploads at once: run `dry_run` first. `staging` stays allowed only until in-flight builds dispatched from it finish.
 Values are never committed.
 
 | Name | Kind | What goes in it |
@@ -382,7 +386,7 @@ wallet return and engine stay the variant's.
 
 ### Running it
 
-1. Dispatch from `master` with `dry_run` on, approve the deployment, and
+1. Dispatch from `master` with `dry_run` on, and
    read the gate's evidence in the run summary.
 2. Dispatch again with `dry_run` off. If the build failed before the upload,
    start a new run rather than re-running it: a re-run keeps the run number,
@@ -397,6 +401,17 @@ wallet return and engine stay the variant's.
    group → Builds → +).
 
 GitHub offers the dispatch from the default branch's copy of the workflow.
+
+**The public link** belongs to the external group **Yappr Public**. Uploads never
+reach it on their own. Dispatch with `distribute_only`, the `build_number` and
+`public_group`: `check` reports whether the build can go there and changes
+nothing; `submit` adds it and sends it to Beta App Review. The group carries
+mainnet builds only: `submit` refuses any variant but `production`, and refuses
+while the beta description, the build's What to Test or the review details still
+describe testnet. App Store Connect can't tell a testnet build from a mainnet
+one, so take `build_number` from a `production` run.
+Before the first one, the owner updates Test Information in App Store
+Connect: a mainnet description, and a mainnet demo account for the reviewer.
 
 ## Google Play internal testing
 

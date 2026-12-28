@@ -8,11 +8,14 @@
 //                                  the build to the internal beta group
 //   asc-testflight.mjs distribute  for an uploaded build: reports its state, adds it to the internal
 //                                  group, makes sure the group has testers and resends their invites
+//   asc-testflight.mjs public      for an uploaded build: reports whether the public (external) group can
+//                                  take it; with PUBLIC_SUBMIT=true also adds it and submits it to Beta App Review
 //
 // Environment: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH (the .p8), BUNDLE_ID; for post also
 // APP_VERSION, BUILD_NUMBER, WHAT_TO_TEST, BETA_GROUP (default "Yappr Internal"),
 // PROCESSING_TIMEOUT_MINUTES (default 45). CERT_SERIAL (hex) and SIGNING_NAME_DENYLIST
-// (comma-separated) are optional.
+// (comma-separated) are optional. distribute and public need BUILD_NUMBER; public also needs
+// APP_VARIANT, and writes only with PUBLIC_SUBMIT=true.
 import { createPrivateKey, sign } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -24,8 +27,8 @@ const env = (name, fallback) => {
 };
 
 const mode = process.argv[2];
-if (!['preflight', 'post', 'distribute'].includes(mode)) {
-  console.error('usage: asc-testflight.mjs preflight|post|distribute');
+if (!['preflight', 'post', 'distribute', 'public'].includes(mode)) {
+  console.error('usage: asc-testflight.mjs preflight|post|distribute|public');
   process.exit(2);
 }
 
@@ -423,19 +426,23 @@ async function inviteTeamUser(app, group, email) {
   field(`${label} invite`, `sent; inviteType ${t.inviteType ?? 'n/a'}, state ${t.state ?? 'n/a'}`);
 }
 
+async function findBuild(appId, buildNumber) {
+  const builds = await listAll(
+    `/v1/builds?filter[app]=${appId}&filter[version]=${encodeURIComponent(buildNumber)}` +
+      '&filter[preReleaseVersion.platform]=IOS&limit=200',
+  );
+  if (builds.length !== 1) throw new Error(`Expected one iOS build numbered ${buildNumber}, found ${builds.length}`);
+  const version = (await api('GET', `/v1/builds/${builds[0].id}/preReleaseVersion`)).data?.attributes?.version;
+  return { build: builds[0], version };
+}
+
 async function distribute() {
   const buildNumber = env('BUILD_NUMBER');
   const groupName = env('BETA_GROUP', 'Yappr Internal');
   const app = await findApp();
   out('### Build');
   field('App', `${app.attributes.name} (${app.id})`);
-  const builds = await listAll(
-    `/v1/builds?filter[app]=${app.id}&filter[version]=${encodeURIComponent(buildNumber)}` +
-      '&filter[preReleaseVersion.platform]=IOS&limit=200',
-  );
-  if (builds.length !== 1) throw new Error(`Expected one iOS build numbered ${buildNumber}, found ${builds.length}`);
-  const build = builds[0];
-  const version = (await api('GET', `/v1/builds/${build.id}/preReleaseVersion`)).data?.attributes?.version;
+  const { build, version } = await findBuild(app.id, buildNumber);
   field('Build id', build.id);
   field('Version', `${version} (${build.attributes.version})`);
   field('processingState', build.attributes.processingState);
@@ -503,8 +510,81 @@ async function distribute() {
   }
 }
 
+const EXTERNAL_REVIEW_STATES = ['WAITING_FOR_BETA_REVIEW', 'IN_BETA_REVIEW', 'BETA_APPROVED', 'READY_FOR_BETA_TESTING', 'IN_BETA_TESTING'];
+
+const TESTNET_WORDING = /testnet|test network|faucet|no real money|no (real |monetary )?value/i;
+
+// The public group carries mainnet builds only. Production and testnet builds share the record and the API
+// can't tell them apart, so the mainnet wording checks run whatever variant was chosen.
+// Review notes and the demo account can hold a private key, so neither is ever printed.
+async function publicGroup() {
+  const buildNumber = env('BUILD_NUMBER');
+  const groupName = env('BETA_GROUP', 'Yappr Public');
+  const variant = env('APP_VARIANT');
+  const submit = process.env.PUBLIC_SUBMIT === 'true';
+
+  const app = await findApp();
+  out('### Public testing');
+  field('App', app.attributes.name);
+  const group = (await listAll(`/v1/apps/${app.id}/betaGroups?limit=200`)).find((g) => g.attributes.name === groupName);
+  if (!group) throw new Error(`No beta group named "${groupName}"`);
+  if (group.attributes.isInternalGroup) throw new Error(`Beta group "${groupName}" is internal`);
+  field('Group', `${groupName} (${group.id})`);
+  field('Public link', group.attributes.publicLinkEnabled ? 'enabled (URL withheld)' : 'off');
+
+  const { build, version } = await findBuild(app.id, buildNumber);
+  field('Build', `${version} (${build.attributes.version}), ${build.attributes.processingState}`);
+  field('Variant', `${variant} (from the variant input, not read from the build)`);
+  const state = (await api('GET', `/v1/builds/${build.id}/buildBetaDetail`)).data?.attributes?.externalBuildState;
+  field('External state', state);
+  const inGroup = (await listAll(`/v1/betaGroups/${group.id}/builds?fields[builds]=version&limit=200`)).some((b) => b.id === build.id);
+  field('Build in group', inGroup ? 'yes' : 'no');
+
+  const problems = [];
+  if (variant !== 'production') problems.push('only production (mainnet) builds go to the public group');
+  if (!group.attributes.publicLinkEnabled) problems.push('the group\'s public link is off');
+  if (build.attributes.processingState !== 'VALID') problems.push(`the build is ${build.attributes.processingState}`);
+  if (![...EXTERNAL_REVIEW_STATES, 'READY_FOR_BETA_SUBMISSION'].includes(state)) problems.push(`the build's external state is ${state ?? 'unknown'}`);
+  const descriptions = await listAll(`/v1/apps/${app.id}/betaAppLocalizations?limit=200`);
+  if (descriptions.length === 0) problems.push('the beta has no description');
+  for (const { attributes } of descriptions) {
+    if (!attributes.description) problems.push(`the ${attributes.locale} beta description is empty`);
+    else if (TESTNET_WORDING.test(attributes.description)) problems.push(`the ${attributes.locale} beta description still describes testnet`);
+  }
+  for (const { attributes } of await listAll(`/v1/builds/${build.id}/betaBuildLocalizations?limit=200`)) {
+    if (TESTNET_WORDING.test(attributes.whatsNew ?? '')) problems.push(`the build's ${attributes.locale} What to Test still describes testnet`);
+  }
+  const review = (await api('GET', `/v1/apps/${app.id}/betaAppReviewDetail`)).data?.attributes ?? {};
+  field('Review demo account', review.demoAccountRequired ? 'required' : 'not required');
+  if (TESTNET_WORDING.test(`${review.notes ?? ''} ${review.demoAccountName ?? ''}`)) {
+    problems.push('the Beta App Review details still describe testnet');
+  }
+  for (const problem of problems) out(`- Not ready: ${problem}`);
+  if (review.demoAccountRequired) out('- Confirm by hand that the demo account signs in on mainnet; this check cannot.');
+
+  if (!submit) {
+    out(`- Check only, nothing changed. ${problems.length === 0 ? 'No problems found by the automated checks.' : ''}`.trimEnd());
+    return;
+  }
+  if (problems.length > 0) {
+    fail('the build was not added to the public group; fix the points above in App Store Connect → TestFlight → Test Information');
+    return;
+  }
+  if (failed) return;
+  if (!inGroup) {
+    await api('POST', `/v1/betaGroups/${group.id}/relationships/builds`, { data: [{ type: 'builds', id: build.id }] });
+    field('Added to group', 'yes');
+  }
+  if (state === 'READY_FOR_BETA_SUBMISSION') {
+    const submission = await api('POST', '/v1/betaAppReviewSubmissions', {
+      data: { type: 'betaAppReviewSubmissions', relationships: { build: { data: { type: 'builds', id: build.id } } } },
+    });
+    field('Beta App Review', submission.data?.attributes?.betaReviewState ?? 'submitted');
+  }
+}
+
 try {
-  await ({ preflight, post, distribute })[mode]();
+  await ({ preflight, post, distribute, public: publicGroup })[mode]();
 } catch (error) {
   fail(isDenied(error.message) ? 'an App Store Connect error mentioned a denylisted name (withheld)' : redactEmails(error.message));
 }
