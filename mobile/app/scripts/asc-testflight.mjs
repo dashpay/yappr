@@ -512,12 +512,15 @@ async function distribute() {
 
 const EXTERNAL_REVIEW_STATES = ['WAITING_FOR_BETA_REVIEW', 'IN_BETA_REVIEW', 'BETA_APPROVED', 'READY_FOR_BETA_TESTING', 'IN_BETA_TESTING'];
 
+const TESTNET_WORDING = /testnet|test network|faucet|no real money|no (real |monetary )?value/i;
+
+// The public group carries mainnet builds only. Production and testnet builds share the record and the API
+// can't tell them apart, so the mainnet wording checks run whatever variant was chosen.
 // Review notes and the demo account can hold a private key, so neither is ever printed.
 async function publicGroup() {
   const buildNumber = env('BUILD_NUMBER');
   const groupName = env('BETA_GROUP', 'Yappr Public');
   const variant = env('APP_VARIANT');
-  const mainnet = variant === 'production';
   const submit = process.env.PUBLIC_SUBMIT === 'true';
 
   const app = await findApp();
@@ -531,13 +534,14 @@ async function publicGroup() {
 
   const { build, version } = await findBuild(app.id, buildNumber);
   field('Build', `${version} (${build.attributes.version}), ${build.attributes.processingState}`);
-  field('Variant', `${variant}${mainnet ? ', mainnet' : ''} (from the variant input, not read from the build)`);
+  field('Variant', `${variant} (from the variant input, not read from the build)`);
   const state = (await api('GET', `/v1/builds/${build.id}/buildBetaDetail`)).data?.attributes?.externalBuildState;
   field('External state', state);
   const inGroup = (await listAll(`/v1/betaGroups/${group.id}/builds?fields[builds]=version&limit=200`)).some((b) => b.id === build.id);
   field('Build in group', inGroup ? 'yes' : 'no');
 
   const problems = [];
+  if (variant !== 'production') problems.push('only production (mainnet) builds go to the public group');
   if (!group.attributes.publicLinkEnabled) problems.push('the group\'s public link is off');
   if (build.attributes.processingState !== 'VALID') problems.push(`the build is ${build.attributes.processingState}`);
   if (![...EXTERNAL_REVIEW_STATES, 'READY_FOR_BETA_SUBMISSION'].includes(state)) problems.push(`the build's external state is ${state ?? 'unknown'}`);
@@ -545,15 +549,18 @@ async function publicGroup() {
   if (descriptions.length === 0) problems.push('the beta has no description');
   for (const { attributes } of descriptions) {
     if (!attributes.description) problems.push(`the ${attributes.locale} beta description is empty`);
-    else if (mainnet && /testnet/i.test(attributes.description)) problems.push(`the ${attributes.locale} beta description says testnet, and this build runs on mainnet`);
+    else if (TESTNET_WORDING.test(attributes.description)) problems.push(`the ${attributes.locale} beta description still describes testnet`);
+  }
+  for (const { attributes } of await listAll(`/v1/builds/${build.id}/betaBuildLocalizations?limit=200`)) {
+    if (TESTNET_WORDING.test(attributes.whatsNew ?? '')) problems.push(`the build's ${attributes.locale} What to Test still describes testnet`);
   }
   const review = (await api('GET', `/v1/apps/${app.id}/betaAppReviewDetail`)).data?.attributes ?? {};
   field('Review demo account', review.demoAccountRequired ? 'required' : 'not required');
-  if (mainnet && /testnet/i.test(`${review.notes ?? ''} ${review.demoAccountName ?? ''}`)) {
-    problems.push('the Beta App Review details say testnet, and this build runs on mainnet');
+  if (TESTNET_WORDING.test(`${review.notes ?? ''} ${review.demoAccountName ?? ''}`)) {
+    problems.push('the Beta App Review details still describe testnet');
   }
   for (const problem of problems) out(`- Not ready: ${problem}`);
-  if (mainnet && review.demoAccountRequired) out('- Confirm by hand that the demo account signs in on mainnet; this check cannot.');
+  if (review.demoAccountRequired) out('- Confirm by hand that the demo account signs in on mainnet; this check cannot.');
 
   if (!submit) {
     out(`- Check only, nothing changed. ${problems.length === 0 ? 'No problems found by the automated checks.' : ''}`.trimEnd());

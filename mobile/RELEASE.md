@@ -405,10 +405,11 @@ GitHub offers the dispatch from the default branch's copy of the workflow.
 **The public link** belongs to the external group **Yappr Public**. Uploads never
 reach it on their own. Dispatch with `distribute_only`, the `build_number` and
 `public_group`: `check` reports whether the build can go there and changes
-nothing; `submit` adds it and sends it to Beta App Review. For a mainnet build,
-`submit` refuses while the beta description or the review details still say
-testnet. The script takes the network from `variant`,
-not from the build, so match `variant` to the run that uploaded `build_number`.
+nothing; `submit` adds it and sends it to Beta App Review. The group carries
+mainnet builds only: `submit` refuses any variant but `production`, and refuses
+while the beta description, the build's What to Test or the review details still
+describe testnet. App Store Connect can't tell a testnet build from a mainnet
+one, so take `build_number` from a `production` run.
 Before the first one, the owner updates Test Information in App Store
 Connect: a mainnet description, and a mainnet demo account for the reviewer.
 

@@ -563,6 +563,7 @@ describe('public: the external group', () => {
       route('GET', '^/v1/builds/b1/buildBetaDetail$', ok({ data: { attributes: { externalBuildState: 'READY_FOR_BETA_SUBMISSION' } } })),
       route('GET', '^/v1/betaGroups/g1/builds', ok({ data: [] })),
       route('GET', '^/v1/apps/app1/betaAppLocalizations', ok({ data: [{ id: 'l1', attributes: { locale: 'en-US', description: 'Yappr on Dash mainnet.' } }] })),
+      route('GET', '^/v1/builds/b1/betaBuildLocalizations', ok({ data: [{ id: 'w1', attributes: { locale: 'en-US', whatsNew: 'Yappr now runs on Dash mainnet.' } }] })),
       route('GET', '^/v1/apps/app1/betaAppReviewDetail$', ok({ data: { attributes: { demoAccountRequired: true, demoAccountName: 'reviewer', demoAccountPassword: 'hunter2', notes: 'secret-note' } } })),
       route('POST', ADD_BUILD, { status: 204 }),
       route('POST', '^/v1/betaAppReviewSubmissions$', ok({ data: { attributes: { betaReviewState: 'WAITING_FOR_REVIEW' } } })),
@@ -574,7 +575,7 @@ describe('public: the external group', () => {
     const r = publicRun();
     assert.equal(r.code, 0, r.out);
     assert.deepEqual(writes(r), []);
-    assert.match(r.out, /Variant: `production, mainnet[\s\S]*No problems found by the automated checks/);
+    assert.match(r.out, /Variant: `production [\s\S]*No problems found by the automated checks/);
     assert.doesNotMatch(r.out + r.err, /join\/abc|hunter2|secret-note|reviewer`/);
   });
 
@@ -602,10 +603,21 @@ describe('public: the external group', () => {
   });
 
   it('refuses to submit a mainnet build under a testnet description', () => {
-    const r = publicRun([TESTNET], { PUBLIC_SUBMIT: 'true' });
+    const noMoney = route('GET', '^/v1/apps/app1/betaAppLocalizations', ok({ data: [{ id: 'l1', attributes: { locale: 'en-US', description: 'This beta uses simulated funds. No real money moves.' } }] }));
+    for (const description of [TESTNET, noMoney]) {
+      const r = publicRun([description], { PUBLIC_SUBMIT: 'true' });
+      assert.equal(r.code, 1);
+      assert.deepEqual(writes(r), []);
+      assert.match(r.out, /en-US beta description still describes testnet/);
+    }
+  });
+
+  it('refuses to submit a build whose What to Test describes testnet', () => {
+    const r = publicRun([route('GET', '^/v1/builds/b1/betaBuildLocalizations', ok({ data: [{ id: 'w1', attributes: { locale: 'en-US', whatsNew: 'Use testnet funds only.' } }] }))], { PUBLIC_SUBMIT: 'true' });
     assert.equal(r.code, 1);
     assert.deepEqual(writes(r), []);
-    assert.match(r.out, /en-US beta description says testnet/);
+    assert.match(r.out, /en-US What to Test still describes testnet/);
+    assert.doesNotMatch(r.out, /funds only/);
   });
 
   it('refuses to submit a mainnet build with testnet review details', () => {
@@ -613,7 +625,7 @@ describe('public: the external group', () => {
       const r = publicRun([route('GET', '^/v1/apps/app1/betaAppReviewDetail$', ok({ data: { attributes } }))], { PUBLIC_SUBMIT: 'true' });
       assert.equal(r.code, 1);
       assert.deepEqual(writes(r), []);
-      assert.match(r.out, /review details say testnet/i);
+      assert.match(r.out, /review details still describe testnet/i);
     }
   });
 
@@ -624,10 +636,11 @@ describe('public: the external group', () => {
     assert.match(r.out, /public link is off/);
   });
 
-  it('allows a testnet build under a testnet description', () => {
+  it('refuses another variant, and still checks the wording', () => {
     const r = publicRun([TESTNET], { PUBLIC_SUBMIT: 'true', APP_VARIANT: 'testnet' });
-    assert.equal(r.code, 0, r.out);
-    assert.equal(writes(r).length, 2);
+    assert.equal(r.code, 1);
+    assert.deepEqual(writes(r), []);
+    assert.match(r.out, /only production \(mainnet\) builds[\s\S]*description still describes testnet/);
   });
 
   it('does not submit a build twice', () => {
