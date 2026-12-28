@@ -574,7 +574,7 @@ describe('public: the external group', () => {
     const r = publicRun();
     assert.equal(r.code, 0, r.out);
     assert.deepEqual(writes(r), []);
-    assert.match(r.out, /Network: `mainnet[\s\S]*No problems found/);
+    assert.match(r.out, /Variant: `production, mainnet[\s\S]*No problems found by the automated checks/);
     assert.doesNotMatch(r.out + r.err, /join\/abc|hunter2|secret-note|reviewer`/);
   });
 

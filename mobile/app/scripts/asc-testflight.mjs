@@ -516,7 +516,8 @@ const EXTERNAL_REVIEW_STATES = ['WAITING_FOR_BETA_REVIEW', 'IN_BETA_REVIEW', 'BE
 async function publicGroup() {
   const buildNumber = env('BUILD_NUMBER');
   const groupName = env('BETA_GROUP', 'Yappr Public');
-  const mainnet = env('APP_VARIANT') === 'production';
+  const variant = env('APP_VARIANT');
+  const mainnet = variant === 'production';
   const submit = process.env.PUBLIC_SUBMIT === 'true';
 
   const app = await findApp();
@@ -530,7 +531,7 @@ async function publicGroup() {
 
   const { build, version } = await findBuild(app.id, buildNumber);
   field('Build', `${version} (${build.attributes.version}), ${build.attributes.processingState}`);
-  field('Network', `${mainnet ? 'mainnet' : 'testnet'} (from the variant input, not read from the build)`);
+  field('Variant', `${variant}${mainnet ? ', mainnet' : ''} (from the variant input, not read from the build)`);
   const state = (await api('GET', `/v1/builds/${build.id}/buildBetaDetail`)).data?.attributes?.externalBuildState;
   field('External state', state);
   const inGroup = (await listAll(`/v1/betaGroups/${group.id}/builds?fields[builds]=version&limit=200`)).some((b) => b.id === build.id);
@@ -555,7 +556,7 @@ async function publicGroup() {
   if (mainnet && review.demoAccountRequired) out('- Confirm by hand that the demo account signs in on mainnet; this check cannot.');
 
   if (!submit) {
-    out(`- Check only, nothing changed. ${problems.length === 0 ? 'No problems found.' : ''}`.trimEnd());
+    out(`- Check only, nothing changed. ${problems.length === 0 ? 'No problems found by the automated checks.' : ''}`.trimEnd());
     return;
   }
   if (problems.length > 0) {
