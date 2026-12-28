@@ -1,5 +1,6 @@
 import type { CapabilitiesDTO, TagDTO } from '@engine/api';
 
+import { config } from '~/config';
 import { syncStorage } from '~/state/storage';
 
 import { exploreSegments, shownSegment } from './explore-prefs';
@@ -94,7 +95,7 @@ describe('recent searches', () => {
   it('is per account and survives a relaunch (MMKV)', () => {
     addRecent('alice', { kind: 'user', id: 'id1', name: 'Bob', username: 'bob' });
     expect(getRecent('bob')).toEqual([]);
-    expect(JSON.parse(syncStorage.getItem('yappr.explore.recent.alice') ?? '[]')).toHaveLength(1);
+    expect(JSON.parse(syncStorage.getItem(`yappr.explore.recent.${config.network}.alice`) ?? '[]')).toHaveLength(1);
   });
 
   it('removes one entry, or all', () => {
@@ -104,16 +105,16 @@ describe('recent searches', () => {
     expect(getRecent('alice')).toEqual([{ kind: 'query', q: 'b' }]);
     clearRecent('alice');
     expect(getRecent('alice')).toEqual([]);
-    expect(syncStorage.getItem('yappr.explore.recent.alice')).toBeNull();
+    expect(syncStorage.getItem(`yappr.explore.recent.${config.network}.alice`)).toBeNull();
   });
 
   it('drops malformed stored entries', () => {
     syncStorage.setItem(
-      'yappr.explore.recent.carol',
+      `yappr.explore.recent.${config.network}.carol`,
       JSON.stringify([{ kind: 'query', q: 'ok' }, { kind: 'user', id: 'x' }, { kind: 'nope' }, 'junk']),
     );
     expect(getRecent('carol')).toEqual([{ kind: 'query', q: 'ok' }]);
-    syncStorage.setItem('yappr.explore.recent.dave', '{not json');
+    syncStorage.setItem(`yappr.explore.recent.${config.network}.dave`, '{not json');
     expect(getRecent('dave')).toEqual([]);
   });
 });

@@ -57,7 +57,7 @@ describe('resolveAppConfig', () => {
       ).toThrow(/Unknown application id/);
     });
 
-    it('is the testnet variant only, so a bundle built for another variant is refused', () => {
+    it('is the testnet variant under any other id, so a bundle built for another variant is refused', () => {
       expect(() =>
         resolveAppConfig('org.dashfoundation.yappr.beta', { ...extra, variant: 'devnet' }, '1.0.0'),
       ).toThrow(/Rebuild with APP_VARIANT=testnet/);

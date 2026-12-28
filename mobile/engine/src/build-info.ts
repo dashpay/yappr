@@ -6,7 +6,7 @@
  */
 
 export interface EngineBuild {
-  /** `devnet` | `testnet`, or `source` when running unbundled. */
+  /** A build-config.cjs variant, or `source` when running unbundled. */
   variant: string
   /** The @dashevo/evo-sdk version in the root lockfile. */
   evoSdkVersion: string

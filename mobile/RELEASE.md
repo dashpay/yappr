@@ -371,9 +371,11 @@ Values are never committed.
 
 **Bundle id fallback.** If the App Store record has to live under another id
 (for example `org.dashfoundation.yappr.beta`), set `YAPPR_IOS_BUNDLE_ID` and
-upload a profile for that id. The workflow applies it to `testnet` runs only. It changes the iOS bundle id only (Android keeps
-the variant's package), must be reverse-DNS and may not be another variant's
-id. The build records it in `extra.iosBundleId`, and `src/config.ts` accepts
+upload a profile for that id. The workflow applies it to `testnet` runs only,
+and `production` runs stay on `pr.yap.app.beta` with the same profile secret,
+so give the new id's profile a secret of its own in the workflow first. It
+changes the iOS bundle id only (Android keeps the variant's package), must be
+reverse-DNS and may not be another variant's id. The build records it in `extra.iosBundleId`, and `src/config.ts` accepts
 that native id for the variant it was built for; the scheme, web links,
 wallet return and engine stay the variant's.
 
