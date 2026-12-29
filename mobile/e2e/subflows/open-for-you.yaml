@@ -1,0 +1,10 @@
+# Open Home on For You. The app remembers the feed tab across launches, so a flow that stopped on
+# Following (01-browse-home cut short) would leave the next one on a page with no posts.
+appId: ${APP_ID}
+---
+- runFlow:
+    file: open-tab.yaml
+    env:
+      TAB: home
+- tapOn:
+    id: home-tabs-forYou
