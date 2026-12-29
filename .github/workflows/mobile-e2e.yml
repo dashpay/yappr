@@ -221,3 +221,15 @@ jobs:
             ${{ runner.temp }}/e2e/logs/
             !${{ runner.temp }}/e2e/logs/*.raw.log
           if-no-files-found: warn
+
+      # Maestro's own logs and the simulator's: they alone say why a flow failed when its driver
+      # did ("Unknown error" in the report). Smoke only: it holds no keys.
+      - name: Upload Maestro's logs (failed smoke run)
+        if: failure() && matrix.suite == 'smoke' && env.E2E_SCRUBBED == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: maestro-ios-smoke-logs-${{ github.run_number }}
+          path: ${{ runner.temp }}/e2e/artifacts/
+          # Maestro keeps its session log (driver install and startup) under debug/.maestro.
+          include-hidden-files: true
+          if-no-files-found: warn

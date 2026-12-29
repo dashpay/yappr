@@ -83,7 +83,8 @@ share a persona.
 
 Output (`--out`, default `mobile/e2e/out/`, gitignored): `summary.md`,
 `junit.xml`, per-flow JUnit and logs, `screenshots/`, and `artifacts/` with
-Maestro's command logs and failure screenshots. When the engine never connects,
+Maestro's command logs and failure screenshots (CI uploads those of a failed
+smoke run as `maestro-ios-smoke-logs-<run>`). When the engine never connects,
 `engine-ready.yaml` records Troubleshooting first: screenshots, and on iOS its
 diagnostics in `logs/<flow>.diagnostics.txt`. `scrubbed` is written last, once
 every key is scrubbed from all of it: read or upload nothing from a run without
@@ -130,6 +131,9 @@ never argv. Never commit a key, and don't run a flow that types one outside
   `launch.yaml` and `open-link.yaml` end their waits with
   `subflows/wake-touch.yaml`, which spends that tap on the status bar; run it
   after any other long wait that a tap follows.
+- The app remembers Home's feed tab across launches. A signed-out flow that
+  needs posts opens Home with `subflows/open-for-you.yaml`, so a flow that
+  stopped on Following can't fail the ones after it.
 - Match by `id` (testID) first. A post card on iOS is one accessibility
   element whose label holds the author and the text, so match text with
   `.*…*`, which works on both platforms.

@@ -6,10 +6,7 @@ tags:
   - smoke
 ---
 - runFlow: ../../subflows/launch.yaml
-- runFlow:
-    file: ../../subflows/open-tab.yaml
-    env:
-      TAB: home
+- runFlow: ../../subflows/open-for-you.yaml
 - extendedWaitUntil:
     visible:
       id: "post-card-.*"
