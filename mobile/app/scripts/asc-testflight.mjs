@@ -556,10 +556,10 @@ async function publicGroup() {
   }
   const review = (await api('GET', `/v1/apps/${app.id}/betaAppReviewDetail`)).data?.attributes ?? {};
   field('Review demo account', review.demoAccountRequired ? 'required' : 'not required');
-  if (TESTNET_WORDING.test(`${review.notes ?? ''} ${review.demoAccountName ?? ''}`)) {
-    problems.push('the Beta App Review details still describe testnet');
-  }
   for (const problem of problems) out(`- Not ready: ${problem}`);
+  if (TESTNET_WORDING.test(`${review.notes ?? ''} ${review.demoAccountName ?? ''}`)) {
+    out('- Warning: the Beta App Review details still describe testnet; only the reviewer sees them, so this does not stop a submission');
+  }
   if (review.demoAccountRequired) out('- Confirm by hand that the demo account signs in on mainnet; this check cannot.');
 
   if (!submit) {
