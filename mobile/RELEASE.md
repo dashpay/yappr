@@ -407,11 +407,13 @@ reach it on their own. Dispatch with `distribute_only`, the `build_number` and
 `public_group`: `check` reports whether the build can go there and changes
 nothing; `submit` adds it and sends it to Beta App Review. The group carries
 mainnet builds only: `submit` refuses any variant but `production`, and refuses
-while the beta description, the build's What to Test or the review details still
-describe testnet. App Store Connect can't tell a testnet build from a mainnet
-one, so take `build_number` from a `production` run.
-Before the first one, the owner updates Test Information in App Store
-Connect: a mainnet description, and a mainnet demo account for the reviewer.
+while the beta description or the build's What to Test still describes testnet.
+Review details that describe testnet only print a warning (owner decision,
+2026-12-29), though Apple may still ask for a demo account that signs in on
+mainnet. App Store Connect can't tell a testnet build from a mainnet one, so
+take `build_number` from a `production` run.
+Before the first one, the owner puts a mainnet description in Test Information
+in App Store Connect.
 
 ## Google Play internal testing
 

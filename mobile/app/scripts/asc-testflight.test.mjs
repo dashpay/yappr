@@ -620,12 +620,13 @@ describe('public: the external group', () => {
     assert.doesNotMatch(r.out, /funds only/);
   });
 
-  it('refuses to submit a mainnet build with testnet review details', () => {
+  it('warns about testnet review details and still submits', () => {
     for (const attributes of [{ notes: 'Use the Testnet key' }, { demoAccountName: 'testnet-reviewer' }]) {
       const r = publicRun([route('GET', '^/v1/apps/app1/betaAppReviewDetail$', ok({ data: { attributes } }))], { PUBLIC_SUBMIT: 'true' });
-      assert.equal(r.code, 1);
-      assert.deepEqual(writes(r), []);
-      assert.match(r.out, /review details still describe testnet/i);
+      assert.equal(r.code, 0, r.out);
+      assert.deepEqual(writes(r), ['/v1/betaGroups/g1/relationships/builds', '/v1/betaAppReviewSubmissions']);
+      assert.match(r.out, /Warning: the Beta App Review details still describe testnet/);
+      assert.doesNotMatch(r.out + r.err, /Testnet key|testnet-reviewer/);
     }
   });
 
