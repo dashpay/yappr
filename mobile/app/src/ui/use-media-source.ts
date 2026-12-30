@@ -16,11 +16,14 @@ interface Attempt {
 
 const start = (list: readonly string[], key: string): Attempt => ({ list, key, index: 0, loaded: false });
 
-/** The state for a changed list: kept where the URL being shown is still in it, else started over. */
+/**
+ * The state for a changed list: kept where the image already painted is still in it, else started
+ * over, so the default gateway used before the engine reports its list doesn't skip the ones above it.
+ */
 function carryOver(previous: Attempt, list: readonly string[], key: string): Attempt {
-  const shown = previous.list[previous.index];
+  const shown = previous.loaded ? previous.list[previous.index] : undefined;
   const index = shown === undefined ? -1 : list.indexOf(shown);
-  return index === -1 ? start(list, key) : { list, key, index, loaded: previous.loaded };
+  return index === -1 ? start(list, key) : { list, key, index, loaded: true };
 }
 
 export interface MediaSource {
@@ -52,7 +55,7 @@ export function useMediaSource(candidates: readonly string[]): MediaSource {
   const key = candidates.join('\n');
   const count = candidates.length;
   const [attempt, setAttempt] = useState(() => start(candidates, key));
-  // A new list (another item, or the engine's gateways arriving) keeps the source in view when it
+  // A new list (another item, or the engine's gateways arriving) keeps the image in view when it
   // is still listed, and starts over otherwise.
   const current = attempt.key === key ? attempt : carryOver(attempt, candidates, key);
   if (attempt.key !== key) setAttempt(current);

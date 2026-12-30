@@ -84,7 +84,7 @@ export const Avatar = memo(function Avatar({
   // The profile avatar's 4 pt ring sits inside its diameter; the picture fills the rest.
   const inner = size === 'profile' ? diameter - 8 : diameter;
   // Starts over with another URL, so a recycled cell showing someone else retries.
-  const { uri, failed: exhausted, onLoad, onError } = useMediaUrlSource(storedUri, 'avatar');
+  const { uri, failed: exhausted, onLoad, onProgress, onError } = useMediaUrlSource(storedUri, 'avatar');
   const failed = storedUri !== undefined && exhausted;
   const recipe = avatar?.dicebear ?? (failed && identityId ? { style: defaultStyle, seed: identityId } : null);
   const recipeSvg = useDicebearSvg(identityId, recipe);
@@ -108,6 +108,7 @@ export const Avatar = memo(function Avatar({
         transition={motion.fast}
         recyclingKey={uri}
         onLoad={onLoad}
+        onProgress={onProgress}
         onError={onError}
         accessible={false}
         testID="avatar-image"

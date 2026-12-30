@@ -14,6 +14,7 @@ import { ConfirmDialog, confirmAlert } from './Dialog';
 import { EmptyState, ErrorState } from './EmptyState';
 import { IconButton } from './IconButton';
 import { LoadingState } from './LoadingState';
+import { MediaUrlProvider } from './media-url';
 import { chipStateOf, NetworkChip } from './NetworkChip';
 import { FIXTURE_AVATARS } from './post/fixture-avatars';
 import { RadioGroup } from './RadioGroup';
@@ -26,6 +27,7 @@ import { colors } from './tokens';
 import { toast, toastDuration, useToastStore } from './toast';
 import { ToastHost } from './ToastHost';
 import { followLabel, UserRow } from './UserRow';
+import { MEDIA_SOURCE_TIMEOUT_MS } from './use-media-source';
 import { hostViewAbove } from './testing/native-parent';
 import { WriteStatus } from './WriteStatus';
 
@@ -932,6 +934,28 @@ describe('Avatar', () => {
     );
     expect(screen.getByTestId('avatar-image', { includeHiddenElements: true })).toBeTruthy();
     expect(screen.queryByTestId('avatar-svg', { includeHiddenElements: true })).toBeNull();
+  });
+
+  it('keeps an IPFS picture that is still downloading, and tries the next gateway for one that is not', () => {
+    jest.useFakeTimers();
+    try {
+      const gateways = ['one.example', 'two.example'].map((domain) => ({ domain, format: 'path' as const }));
+      render(
+        <MediaUrlProvider ipfsGateways={gateways}>
+          <Avatar avatar={{ uri: 'ipfs://QmYwAPJzv5CZsnA625s3Xf2nemtYgPpHdWEz79ojWnPbdG', dicebear: null }} identityId="id-ipfs" />
+        </MediaUrlProvider>,
+      );
+      const image = () => screen.getByTestId('avatar-image', { includeHiddenElements: true });
+      const shown = () => JSON.stringify(image().props.source);
+      act(() => jest.advanceTimersByTime(MEDIA_SOURCE_TIMEOUT_MS - 1000));
+      act(() => image().props.onProgress?.({ nativeEvent: { loaded: 1, total: 2 } }));
+      act(() => jest.advanceTimersByTime(MEDIA_SOURCE_TIMEOUT_MS - 1000));
+      expect(shown()).toContain('one.example');
+      act(() => jest.advanceTimersByTime(MEDIA_SOURCE_TIMEOUT_MS));
+      expect(shown()).toContain('two.example');
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('draws a DiceBear recipe from the engine-rendered SVG, cached by style and seed', async () => {
