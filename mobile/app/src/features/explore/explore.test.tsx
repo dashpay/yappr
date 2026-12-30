@@ -631,6 +631,7 @@ describe('Search', () => {
         .findAll((node) => (StyleSheet.flatten(node.props.style)?.top ?? 0) >= 500_000)
         .map((node) => StyleSheet.flatten(node.props.style).top);
     const before = anchors();
+    expect(screen.getByTestId('search-results').props.maintainVisibleContentPosition).toBeUndefined();
     for (const method of order) {
       await act(async () => answers.get(method)?.());
       await settle();
