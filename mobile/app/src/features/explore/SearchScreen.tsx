@@ -26,6 +26,7 @@ import { TagRow } from './TagRow';
 import { tagDisplay } from './tags';
 import {
   SEARCH_DEBOUNCE_MS,
+  SEARCH_MIN_LENGTH,
   SEARCH_TITLES,
   useDebounced,
   useSearch,
@@ -34,6 +35,8 @@ import {
 
 /** PRD EXPL-05: each group shows up to 3 rows, then "See all". */
 const PREVIEW = 3;
+
+const PEOPLE_HINT = `Type at least ${SEARCH_MIN_LENGTH} characters to search for people`;
 
 type Row =
   | { type: 'section'; key: string; kind: SearchKind; more: boolean }
@@ -197,7 +200,7 @@ export function SearchScreen({ initialQuery = '' }: SearchScreenProps) {
   } else if (q) {
     if (!enabled.people) {
       rows.push({ type: 'section', key: 'section:people', kind: 'people', more: false });
-      rows.push({ type: 'hint', key: 'hint:people', text: 'Type at least 3 characters to search for people' });
+      rows.push({ type: 'hint', key: 'hint:people', text: PEOPLE_HINT });
     }
     rows.push(
       ...sectionRows('people', people, (user) => ({ type: 'user', key: `user:${user.id}`, user }), enabled.people),
@@ -224,7 +227,7 @@ export function SearchScreen({ initialQuery = '' }: SearchScreenProps) {
       body = (
         <EmptyState
           title={`No results for "${q}"`}
-          description="Try searching for something else"
+          description={enabled.people ? 'Try searching for something else' : PEOPLE_HINT}
           icon={MagnifyingGlassIcon}
           testID="search-no-results"
         />
@@ -383,10 +386,13 @@ export function SearchScreen({ initialQuery = '' }: SearchScreenProps) {
       {offline ? <OfflineBanner /> : null}
       {body ?? (
         <FlashList
+          // A new search is a new list, so it opens at its top however far the last one was scrolled.
+          key={q}
           data={rows}
           keyExtractor={(row) => row.key}
           getItemType={(row) => row.type}
           renderItem={({ item }) => renderRow(item)}
+          maintainVisibleContentPosition={{ disabled: true }}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           contentContainerStyle={{ paddingBottom: 24 }}

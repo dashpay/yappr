@@ -5,7 +5,7 @@ import { Stack } from 'expo-router';
 import { render } from '@testing-library/react-native';
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 import { useState } from 'react';
-import { ActionSheetIOS, RefreshControl, Text } from 'react-native';
+import { ActionSheetIOS, RefreshControl, StyleSheet, Text } from 'react-native';
 
 import HashtagRoute from '~/app/(tabs)/(home,explore,notifications,messages,profile)/hashtag/[tag]';
 import SearchResultsRoute from '~/app/(tabs)/(explore)/explore/search/[kind]';
@@ -607,6 +607,53 @@ describe('Search', () => {
     expect(screen.queryByTestId('search-user-alice-follow')).toBeNull();
   });
 
+  it.each([
+    ['last', ['explore.searchHashtags', 'explore.searchPosts', 'explore.searchUsers']],
+    ['first', ['explore.searchUsers', 'explore.searchHashtags', 'explore.searchPosts']],
+  ])('keeps the results at their top when people arrive %s (#1248)', async (_, order) => {
+    const results: Record<string, unknown[]> = {
+      'explore.searchUsers': [user('bob'), user('carol')],
+      'explore.searchHashtags': [tag('bobsburgers', 12, 'posts')],
+      'explore.searchPosts': [post('p1', 'bob was here')],
+    };
+    const answers = new Map<string, () => void>();
+    for (const method of order) {
+      fakeEngine.method(method).mockReturnValue(
+        new Promise((resolve) => answers.set(method, () => resolve(results[method]))),
+      );
+    }
+    await renderAt('/explore/search?q=bob');
+    await settle();
+    // FlashList scrolls by moving an invisible anchor inside the list, when it is asked to keep rows in place.
+    const anchors = () =>
+      screen
+        .getByTestId('search-results')
+        .findAll((node) => (StyleSheet.flatten(node.props.style)?.top ?? 0) >= 500_000)
+        .map((node) => StyleSheet.flatten(node.props.style).top);
+    const before = anchors();
+    for (const method of order) {
+      await act(async () => answers.get(method)?.());
+      await settle();
+    }
+
+    for (const kind of ['people', 'hashtags', 'posts']) expect(screen.getByTestId(`search-section-${kind}`)).toBeTruthy();
+    expect(anchors()).toEqual(before);
+  });
+
+  it('opens each new search in a fresh list, not where the last one was scrolled to', async () => {
+    fakeEngine.method('explore.searchUsers').mockResolvedValue([user('bob')]);
+    fakeEngine.method('explore.searchHashtags').mockResolvedValue([]);
+    fakeEngine.method('explore.searchPosts').mockResolvedValue([]);
+    await renderAt('/explore/search?q=bob');
+    await settle();
+    const first = screen.getByTestId('search-results');
+
+    fireEvent.changeText(screen.getByTestId('search-input'), 'bobs');
+    await settle();
+    expect(screen.getByTestId('search-section-people')).toBeTruthy();
+    expect(first).not.toBeOnTheScreen();
+  });
+
   it('finds a cashtag by its ticker and remembers opened tags (EXPL-08)', async () => {
     fakeEngine.method('explore.searchUsers').mockResolvedValue([]);
     // Not trending: only the exact storage-form lookup finds it; the ticker finds #dash.
@@ -638,6 +685,16 @@ describe('Search', () => {
 
     expect(screen.getByText('No results for "zzqx"')).toBeTruthy();
     expect(screen.getByText('Try searching for something else')).toBeTruthy();
+  });
+
+  it('says people need 3 characters when a shorter search finds nothing', async () => {
+    fakeEngine.method('explore.trending').mockResolvedValue([]);
+    fakeEngine.method('explore.searchPosts').mockResolvedValue([]);
+    await renderAt('/explore/search?q=zz');
+    await settle();
+
+    expect(screen.getByText('No results for "zz"')).toBeTruthy();
+    expect(screen.getByText('Type at least 3 characters to search for people')).toBeTruthy();
   });
 
   it('keeps submitted queries as recent searches, removable and clearable (EXPL-08)', async () => {
