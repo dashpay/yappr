@@ -5,6 +5,8 @@ the Android emulator. `run.sh` runs it on one device. CI runs it nightly
 (`.github/workflows/mobile-e2e.yml`): `smoke` on the testnet variant, the build
 TestFlight ships, and `write` on the e2e variant, whose testnet set
 (`.env.testnet-e2e`) only this suite uses. Sakura was retired on 2026-11-24.
+A run that should include `write` but has no personas' secret fails in the job
+"Write suite has its personas"; the smoke suite still runs.
 
 | Suite | Flows | Needs |
 | --- | --- | --- |

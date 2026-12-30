@@ -10,17 +10,18 @@ name: Mobile E2E
 #    variant: the testnet set in .env.testnet-e2e that only this suite uses, so
 #    no automated write reaches the release set yap.pr and Yappr Beta run.
 #    Master only. Needs the secret YAPPR_E2E_PERSONAS_JSON in the `mobile-e2e`
-#    environment (restrict that environment to master, so a dispatch from any
-#    other branch can't read it; only the write leg uses it): a pool file in
-#    run.sh's shape holding only the two personas,
+#    environment (which only master may use, so a dispatch from any other
+#    branch can't read it): a pool file in run.sh's shape holding only the two
+#    personas,
 #      {"network": "testnet", "identities": [
 #        {"personaIdx": 90, "identityId": "...", "handle": "...", "identityKeys": [...]},
 #        {"personaIdx": 91, "identityId": "...", "handle": "...", "identityKeys": [...]}]}
 #    E2E_PERSONA / E2E_PEER_PERSONA below pick them. Each persona needs its
 #    messaging key on the e2e set once (mobile/e2e/host/add-messaging-keys.mjs).
-#    Without the secret the nightly skips this job with a notice. The keys only
-#    ever reach run.sh, which scrubs them from its output; never print the
-#    secret in a step.
+#    Without the secret the run fails in the job "Write suite has its
+#    personas": a suite that did not run must never look like one that passed.
+#    The keys only ever reach run.sh, which scrubs them from its output; never
+#    print the secret in a step.
 #
 # Nightly on purpose, with no path filter: testnet changes under the app. The
 # nightly runs both; a dispatch picks one or both.
@@ -49,27 +50,32 @@ env:
   E2E_PEER_PERSONA: '91'
 
 jobs:
-  # Which suites this run takes: the write suite only from master. Whether its secret is set is
-  # known only inside its environment, so the write leg checks that itself.
+  # Which suites this run takes: the write suite only from master, and only with its secret. That
+  # is known only inside the secret's environment, which other branches may not enter.
   plan:
     name: Pick the suites
     runs-on: ubuntu-latest
+    environment: ${{ github.ref == 'refs/heads/master' && 'mobile-e2e' || '' }}
     outputs:
       runs: ${{ steps.pick.outputs.runs }}
+      personas: ${{ steps.pick.outputs.personas }}
     steps:
       - name: Pick
         id: pick
         env:
           REQUESTED: ${{ inputs.suite || 'both' }}
           EXPLICIT: ${{ github.event_name == 'workflow_dispatch' }}
+          HAS_PERSONAS: ${{ secrets.YAPPR_E2E_PERSONAS_JSON != '' }}
         run: |
+          personas=unused
           smoke='{"suite":"smoke","variant":"testnet","environment":""}'
           write='{"suite":"write","variant":"e2e","environment":"mobile-e2e"}'
           case "$REQUESTED" in
             smoke) runs="[$smoke]" ;;
             write|both)
               if [ "$GITHUB_REF" = refs/heads/master ]; then
-                runs="$([ "$REQUESTED" = both ] && echo "[$smoke,$write]" || echo "[$write]")"
+                if [ "$HAS_PERSONAS" = true ]; then personas=ready; else personas=missing; write=''; fi
+                if [ "$REQUESTED" = both ]; then runs="[$smoke${write:+,$write}]"; else runs="[$write]"; fi
               elif [ "$REQUESTED" = write ]; then
                 echo "::error::The write suite runs from master only, not $GITHUB_REF."
                 exit 1
@@ -81,10 +87,30 @@ jobs:
             *) echo "::error::Unknown suite $REQUESTED"; exit 1 ;;
           esac
           echo "runs=$runs" >> "$GITHUB_OUTPUT"
+          echo "personas=$personas" >> "$GITHUB_OUTPUT"
+
+  # Fails the run when the write suite was due but could not run. A job of its own, on Linux, so
+  # it shows even when no macOS runner is free, and the smoke suite still runs.
+  personas:
+    name: Write suite has its personas
+    needs: plan
+    if: needs.plan.outputs.personas != 'unused'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check
+        env:
+          PERSONAS: ${{ needs.plan.outputs.personas }}
+        run: |
+          if [ "$PERSONAS" = ready ]; then exit 0; fi
+          why="The signed-in write suite did not run: the YAPPR_E2E_PERSONAS_JSON secret is not set in the mobile-e2e environment (see the header of mobile-e2e.yml)."
+          echo "::error title=Write suite not run::$why"
+          printf '# Write suite: NOT RUN\n\n%s\n' "$why" >> "$GITHUB_STEP_SUMMARY"
+          exit 1
 
   ios:
     name: iOS simulator (${{ matrix.suite }}, ${{ matrix.variant }})
     needs: plan
+    if: needs.plan.outputs.runs != '[]'
     runs-on: macos-26
     timeout-minutes: 120
     # Only the write leg reads the personas' secret.
@@ -97,28 +123,12 @@ jobs:
       E2E_SUITE: ${{ matrix.suite }}
       APP_VARIANT: ${{ matrix.variant }}
     steps:
-      # Without the personas' secret the write leg stops here: green with a notice on the nightly
-      # (or a `both` dispatch), an error when the write suite alone was asked for.
-      - name: Personas' secret (write suite)
-        if: matrix.suite == 'write'
-        env:
-          HAS_PERSONAS: ${{ secrets.YAPPR_E2E_PERSONAS_JSON != '' }}
-          REQUESTED: ${{ inputs.suite || 'both' }}
-        run: |
-          if [ "$HAS_PERSONAS" = true ]; then exit 0; fi
-          why="the YAPPR_E2E_PERSONAS_JSON secret is not set in the mobile-e2e environment (see the header of this workflow)"
-          if [ "$REQUESTED" = write ]; then echo "::error::Can't run the write suite: $why."; exit 1; fi
-          echo "::notice::Skipping the write suite: $why."
-          echo "E2E_SKIP=true" >> "$GITHUB_ENV"
-
       - name: Checkout
-        if: env.E2E_SKIP != 'true'
         uses: actions/checkout@v4
         with:
           persist-credentials: false
 
       - name: Setup Node.js
-        if: env.E2E_SKIP != 'true'
         uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -132,7 +142,6 @@ jobs:
       # The engine bundle (built at prebuild) needs the root and engine dependencies;
       # the write suite's responder and peer harness need the root and tools ones.
       - name: Install dependencies
-        if: env.E2E_SKIP != 'true'
         run: |
           npm ci
           npm ci --prefix mobile/engine
@@ -141,25 +150,21 @@ jobs:
 
       # The Maestro CLI runs on the JVM.
       - name: Setup Java
-        if: env.E2E_SKIP != 'true'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
 
       - name: Install Maestro
-        if: env.E2E_SKIP != 'true'
         run: |
           curl -fsSL "https://get.maestro.mobile.dev" | MAESTRO_VERSION="$MAESTRO_VERSION" bash
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
 
       - name: Build the app (Release, simulator)
-        if: env.E2E_SKIP != 'true'
         working-directory: mobile/app
         run: scripts/release-ios.sh simulator
 
       - name: Boot a simulator and install the app
-        if: env.E2E_SKIP != 'true'
         run: |
           # The newest installed iOS runtime that has an iPhone 17.
           runtime="$(xcrun simctl list runtimes -j | node -e '
@@ -175,7 +180,7 @@ jobs:
           echo "E2E_UDID=$udid" >> "$GITHUB_ENV"
 
       - name: Personas (write suite)
-        if: matrix.suite == 'write' && github.ref == 'refs/heads/master' && env.E2E_SKIP != 'true'
+        if: matrix.suite == 'write' && github.ref == 'refs/heads/master'
         env:
           PERSONAS_JSON: ${{ secrets.YAPPR_E2E_PERSONAS_JSON }}
         run: |
@@ -193,13 +198,12 @@ jobs:
           echo "YAPPR_SAKURA_IDENTITIES=$file" >> "$GITHUB_ENV"
 
       - name: Run the suite
-        if: env.E2E_SKIP != 'true'
         run: |
           mobile/e2e/run.sh --platform ios --device "$E2E_UDID" --variant "$APP_VARIANT" \
             --suite "$E2E_SUITE" --out "$RUNNER_TEMP/e2e"
 
       - name: Summary
-        if: always() && env.E2E_SKIP != 'true'
+        if: always()
         run: |
           if [ -f "$RUNNER_TEMP/e2e/summary.md" ]; then cat "$RUNNER_TEMP/e2e/summary.md" >> "$GITHUB_STEP_SUMMARY"; fi
           rm -rf "$RUNNER_TEMP/personas"
