@@ -12,16 +12,27 @@ export type AvatarSvgResolver = (
 ) => string | null | Promise<string | null>;
 
 const ResolverContext = createContext<AvatarSvgResolver | null>(null);
+const DefaultStyleContext = createContext('thumbs');
 
+/** `defaultStyle`: the engine's DiceBear style for an identity with no avatar of its own. */
 export function AvatarSvgProvider({
   resolve,
+  defaultStyle = 'thumbs',
   children,
 }: {
   resolve: AvatarSvgResolver;
+  defaultStyle?: string;
   children: ReactNode;
 }) {
-  return <ResolverContext.Provider value={resolve}>{children}</ResolverContext.Provider>;
+  return (
+    <DefaultStyleContext.Provider value={defaultStyle}>
+      <ResolverContext.Provider value={resolve}>{children}</ResolverContext.Provider>
+    </DefaultStyleContext.Provider>
+  );
 }
+
+/** The DiceBear style of the avatar an identity has by default. */
+export const useDefaultAvatarStyle = () => useContext(DefaultStyleContext);
 
 /**
  * DiceBear's `<metadata>` (title, creator, licence) never renders, and its

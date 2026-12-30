@@ -89,6 +89,23 @@ describe('PostingOpensBanner', () => {
     expect(screen.queryByTestId('posting-opens-banner')).toBeNull();
   });
 
+  it('does not bring the placeholder back while a failed read is retried', async () => {
+    fakeEngine.setStatus({ state: 'ready', info: { capabilities: closedCapabilities } });
+    const read = fakeEngine.method('moderation.postingOpening').mockRejectedValueOnce(new Error('offline'));
+    render(
+      <QueryClientProvider client={queryClient}>
+        <PostingOpensBanner />
+      </QueryClientProvider>,
+    );
+    await act(async () => {});
+    read.mockReturnValue(new Promise(() => undefined));
+    await act(async () => {
+      queryClient.refetchQueries().catch(() => undefined);
+    });
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(screen.queryByTestId('posting-opens-placeholder', { includeHiddenElements: true })).toBeNull();
+  });
+
   it('asks nothing, and draws nothing, on a contract that is not closed by an interim', async () => {
     setup(openCapabilities, { kind: 'at', atMs: ATMS });
     await act(async () => {});

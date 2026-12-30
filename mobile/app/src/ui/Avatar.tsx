@@ -1,14 +1,14 @@
 import { Image } from 'expo-image';
-import { memo, useMemo, useState } from 'react';
+import { memo, useMemo } from 'react';
 import { Pressable, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 
 import { cn } from '~/lib-allowlist';
 
-import { slimDicebearSvg, useDicebearSvg } from './avatar-svg';
-import { useMediaUrls } from './media-url';
+import { slimDicebearSvg, useDefaultAvatarStyle, useDicebearSvg } from './avatar-svg';
 import type { CardAvatar } from './post/types';
 import { hitSlopFor, motion, tw } from './tokens';
+import { useMediaUrlSource } from './use-media-source';
 
 /** UX_SPEC §2.3. `profile` is the web's 128 scaled for phones. */
 const AVATAR_SIZES = { xs: 24, sm: 32, md: 40, lg: 48, xl: 64, profile: 88 } as const;
@@ -46,8 +46,6 @@ export interface AvatarProps {
   uri?: string;
   /** Raw SVG markup, for a DiceBear avatar the engine handed over as a string. */
   svg?: string;
-  /** Shown if `uri` fails to load: the default DiceBear avatar, as a data URI or markup. */
-  fallback?: string;
   size?: AvatarSize;
   /** The person's name; makes a tappable avatar read "{name}'s profile". */
   name?: string;
@@ -66,34 +64,34 @@ function svgMarkup(source: string | undefined): string | null {
 /**
  * A round avatar (web `UserAvatar`): DiceBear SVG drawn with `SvgXml`, any
  * other URL through `expo-image`, a `bg.skeleton` circle while it loads and
- * when there is nothing to show.
+ * when there is nothing to show. An image that fails to load gives way to the
+ * identity's default DiceBear avatar.
  */
 export const Avatar = memo(function Avatar({
   avatar,
   identityId,
   uri: uriProp,
   svg: svgProp,
-  fallback,
   size = 'md',
   name,
   onPress,
   testID,
   className,
 }: AvatarProps) {
-  const recipeSvg = useDicebearSvg(identityId, avatar?.dicebear);
-  const urls = useMediaUrls();
+  const defaultStyle = useDefaultAvatarStyle();
   const storedUri = avatar?.uri ?? uriProp ?? undefined;
   const diameter = AVATAR_SIZES[size];
   // The profile avatar's 4 pt ring sits inside its diameter; the picture fills the rest.
   const inner = size === 'profile' ? diameter - 8 : diameter;
-  // Keyed by URL, so a recycled cell showing someone else retries.
-  const [failedUri, setFailedUri] = useState<string>();
+  // Starts over with another URL, so a recycled cell showing someone else retries.
+  const { uri, failed: exhausted, onLoad, onError } = useMediaUrlSource(storedUri, 'avatar');
+  const failed = storedUri !== undefined && exhausted;
+  const recipe = avatar?.dicebear ?? (failed && identityId ? { style: defaultStyle, seed: identityId } : null);
+  const recipeSvg = useDicebearSvg(identityId, recipe);
   const markup = useMemo(
     () => (svgProp === undefined && recipeSvg !== undefined ? recipeSvg : svgMarkup(svgProp ?? storedUri)),
     [svgProp, recipeSvg, storedUri],
   );
-  const uri = urls.media(storedUri, 'avatar');
-  const fallbackMarkup = useMemo(() => svgMarkup(fallback), [fallback]);
 
   let content = null;
   // DiceBear art is transparent: it gets a backdrop that keeps black line art visible in dark mode.
@@ -101,7 +99,7 @@ export const Avatar = memo(function Avatar({
   if (markup) {
     transparent = true;
     content = <SvgXml xml={markup} width={inner} height={inner} testID="avatar-svg" />;
-  } else if (uri && failedUri !== uri) {
+  } else if (uri) {
     content = (
       <Image
         source={{ uri }}
@@ -109,15 +107,13 @@ export const Avatar = memo(function Avatar({
         contentFit="cover"
         transition={motion.fast}
         recyclingKey={uri}
-        onError={() => setFailedUri(uri)}
+        onLoad={onLoad}
+        onError={onError}
         accessible={false}
         testID="avatar-image"
       />
     );
-  } else if (fallbackMarkup) {
-    transparent = true;
-    content = <SvgXml xml={fallbackMarkup} width={inner} height={inner} testID="avatar-fallback" />;
-  } else if (avatar?.dicebear) {
+  } else if (recipe) {
     // A recipe still rendering waits on its backdrop, so a dark feed does not flash dark to light.
     transparent = true;
   }

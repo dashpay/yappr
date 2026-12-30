@@ -63,7 +63,8 @@ export function platformInfo(): PlatformInfoDTO {
       reportsResolved: reportsAreResolved(),
       moderatorsHide: moderatorsCannotDelete(),
       storefrontModeratorsHide: storefrontListingsCarryModLane(),
-      postingMayBeClosed: moderatedContract('social').elected()?.interim === 'notYetUsable',
+      // Only the chain knows the registered interim: the committed contract file's may differ.
+      postingMayBeClosed: moderatedContract('social').elected() !== null,
       reportReasonMax: reportShape().maxReason,
       profileReports: profilesAreReportable(),
       reportFeeCredits: reportFee === null ? null : Number(reportFee),

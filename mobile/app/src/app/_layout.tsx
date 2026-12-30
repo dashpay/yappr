@@ -15,7 +15,7 @@ import { EngineHost } from '~/engine/EngineHost';
 import { untilUnlocked, useLockState } from '~/features/auth/app-lock';
 import { AuthGates } from '~/features/auth/AuthGates';
 import { startRecentSearchCleanup } from '~/features/explore/recent-searches';
-import { resolveAvatarSvg, useIpfsGateways, useUnsupportedEngineRoute } from '~/engine/hooks';
+import { resolveAvatarSvg, useEngineStatus, useIpfsGateways, useUnsupportedEngineRoute } from '~/engine/hooks';
 import { startPendingPosts } from '~/features/compose/pending-posts';
 import { startTabStacksFollowAccount } from '~/navigation/account-stacks';
 import { useAppearance } from '~/state/appearance';
@@ -100,6 +100,7 @@ export default function RootLayout() {
   const navigation = useNavigationContainerRef();
   useEffect(() => startTabStacksFollowAccount(navigation), [navigation]);
   const ipfsGateways = useIpfsGateways();
+  const defaultAvatarStyle = useEngineStatus().info?.avatarStyles?.defaultStyle;
   const dark = useColorScheme().colorScheme === 'dark';
 
   return (
@@ -107,7 +108,7 @@ export default function RootLayout() {
       <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
         <ThemeProvider value={navigationTheme(dark)}>
           <MediaUrlProvider ipfsGateways={ipfsGateways}>
-            <AvatarSvgProvider resolve={resolveAvatarSvg}>
+            <AvatarSvgProvider resolve={resolveAvatarSvg} defaultStyle={defaultAvatarStyle}>
               <BottomSheetModalProvider>
                 <Stack screenOptions={stackScreenOptions}>
                   <Stack.Screen name="(tabs)" options={{ headerShown: false }} />

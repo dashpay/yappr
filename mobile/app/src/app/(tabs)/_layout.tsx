@@ -83,6 +83,16 @@ const tabBarLabel =
       )
     : undefined;
 
+/**
+ * iOS's VoiceOver label. The navigator's own counts the hidden Messages tab
+ * ("5 of 5" for the last of four), so the count here is of the tabs shown.
+ */
+function tabOptions(title: string) {
+  if (Platform.OS !== 'ios') return { title };
+  const shown = ['Home', 'Explore', 'Notifications', ...(config.features.messages ? ['Messages'] : []), 'Profile'];
+  return { title, tabBarAccessibilityLabel: `${title}, tab, ${shown.indexOf(title) + 1} of ${shown.length}` };
+}
+
 /** A count of 0 shows no badge; past 99 it reads "99+" (NOTIF-03). */
 const badge = (count: number | undefined) => (count ? badgeLabel(count) : undefined);
 
@@ -123,16 +133,16 @@ export default function TabLayout() {
     >
       <Tabs.Screen
         name="(home)"
-        options={{ title: 'Home', tabBarButtonTestID: 'tab-home', tabBarIcon: tabIcon(HomeOutline, HomeSolid) }}
+        options={{ ...tabOptions('Home'), tabBarButtonTestID: 'tab-home', tabBarIcon: tabIcon(HomeOutline, HomeSolid) }}
       />
       <Tabs.Screen
         name="(explore)"
-        options={{ title: 'Explore', tabBarButtonTestID: 'tab-explore', tabBarIcon: tabIcon(SearchOutline, SearchSolid) }}
+        options={{ ...tabOptions('Explore'), tabBarButtonTestID: 'tab-explore', tabBarIcon: tabIcon(SearchOutline, SearchSolid) }}
       />
       <Tabs.Screen
         name="(notifications)"
         options={{
-          title: 'Notifications',
+          ...tabOptions('Notifications'),
           tabBarButtonTestID: 'tab-notifications',
           tabBarIcon: tabIcon(BellOutline, BellSolid),
           tabBarBadge: badge(badges.notifications),
@@ -141,7 +151,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="(messages)"
         options={{
-          title: 'Messages',
+          ...tabOptions('Messages'),
           // No tab without a messaging contract; the route stays, for nothing links to it.
           ...(config.features.messages ? null : { href: null }),
           tabBarButtonTestID: 'tab-messages',
@@ -151,7 +161,7 @@ export default function TabLayout() {
       />
       <Tabs.Screen
         name="(profile)"
-        options={{ title: 'Profile', tabBarButtonTestID: 'tab-profile', tabBarIcon: tabIcon(UserOutline, UserSolid) }}
+        options={{ ...tabOptions('Profile'), tabBarButtonTestID: 'tab-profile', tabBarIcon: tabIcon(UserOutline, UserSolid) }}
         // Long-press opens the account switcher (PRD AUTH-10).
         listeners={{ tabLongPress: openAccountSwitcher }}
       />

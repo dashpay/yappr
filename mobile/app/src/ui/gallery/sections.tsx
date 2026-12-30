@@ -445,7 +445,7 @@ function PeopleSection() {
           <Avatar avatar={{ uri: 'https://picsum.photos/id/64/200/200', dicebear: null }} size="lg" />
           <Avatar
             uri="https://invalid.example/missing.png"
-            fallback={FIXTURE_AVATARS.nameless.uri}
+            identityId={FIXTURE_AVATARS.nameless.id}
             size="xl"
           />
           <Avatar size="lg" />

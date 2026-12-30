@@ -263,6 +263,14 @@ describe('Explore', () => {
     expect(screen.getByText('Try again')).toBeTruthy();
   });
 
+  it('does not ask for tagged posts while posting is closed', async () => {
+    fakeEngine.setStatus({ state: 'ready', info: { capabilities: { ...DEV, postingMayBeClosed: true } } });
+    fakeEngine.method('moderation.postingOpening').mockResolvedValue({ kind: 'pending' });
+    fakeEngine.method('explore.trending').mockResolvedValue([]);
+    await renderAt('/explore');
+    expect(screen.getByText('Trending tags will show up here once posting opens.')).toBeTruthy();
+  });
+
   it('lists Top posts on the post window (EXPL-03)', async () => {
     useExplorePrefs.setState({ segment: 'top' });
     fakeEngine.method('explore.topPosts').mockResolvedValue([post('t1', 'most liked post')]);

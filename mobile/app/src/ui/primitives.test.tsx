@@ -905,15 +905,33 @@ describe('Avatar', () => {
     expect(svgFromDataUri('https://example.com/a.png')).toBeNull();
   });
 
-  it('draws SVG locally, loads other URLs, and falls back on error', () => {
-    const { rerender } = render(<Avatar uri={FIXTURE_AVATARS.alice.uri} />);
+  it('draws SVG locally, loads other URLs, and falls back to the default avatar on error', () => {
+    const resolve = jest.fn(() => '<svg xmlns="http://www.w3.org/2000/svg"></svg>');
+    const { unmount } = render(<Avatar uri={FIXTURE_AVATARS.alice.uri} />);
     // Decorative (hidden from screen readers) unless tappable.
     expect(screen.getByTestId('avatar-svg', { includeHiddenElements: true })).toBeTruthy();
 
-    rerender(<Avatar uri="https://example.com/a.png" fallback={FIXTURE_AVATARS.bob.uri} />);
+    unmount();
+    render(
+      <AvatarSvgProvider resolve={resolve} defaultStyle="micah">
+        <Avatar avatar={{ uri: 'https://example.com/a.png', dicebear: null }} identityId="id-failed" />
+      </AvatarSvgProvider>,
+    );
+    expect(resolve).not.toHaveBeenCalled();
     const image = screen.getByTestId('avatar-image', { includeHiddenElements: true });
     act(() => image.props.onError?.({ nativeEvent: { error: 'HTTP 404' } }));
-    expect(screen.getByTestId('avatar-fallback', { includeHiddenElements: true })).toBeTruthy();
+    expect(resolve).toHaveBeenCalledWith('id-failed', 'micah', 'id-failed');
+    expect(screen.getByTestId('avatar-svg', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByTestId('avatar-image', { includeHiddenElements: true })).toBeNull();
+
+    // A recycled cell tries the next person's picture.
+    screen.rerender(
+      <AvatarSvgProvider resolve={resolve} defaultStyle="micah">
+        <Avatar avatar={{ uri: 'https://example.com/b.png', dicebear: null }} identityId="id-next" />
+      </AvatarSvgProvider>,
+    );
+    expect(screen.getByTestId('avatar-image', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByTestId('avatar-svg', { includeHiddenElements: true })).toBeNull();
   });
 
   it('draws a DiceBear recipe from the engine-rendered SVG, cached by style and seed', async () => {

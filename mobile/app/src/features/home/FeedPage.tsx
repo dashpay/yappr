@@ -6,6 +6,7 @@ import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } f
 import { RefreshControl, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
+import { usePostingOpensShown } from '~/features/moderation/PostingOpensBanner';
 import { refetchCardReads } from '~/features/post/poll-vote';
 import { PostItem } from '~/features/post/PostItem';
 import { useHideUnreadablePrivate } from '~/features/post/hidden-private';
@@ -109,6 +110,7 @@ export function FeedPage({ tab, sort, window, readable, restoreStalled = false, 
   const c = useColors();
   const reduceMotion = useReducedMotion();
   const { state: engineState } = useEngineStatus();
+  const postingOpensShown = usePostingOpensShown();
   const feed = useHomeFeed({ tab, sort, window, enabled: readable });
 
   // The viewer's own new posts stay on top of For You until the feed returns them.
@@ -259,10 +261,11 @@ export function FeedPage({ tab, sort, window, readable, restoreStalled = false, 
     empty = null;
   } else {
     const copy = EMPTY_COPY[`${tab}:${sort}`];
+    const invitesPost = tab === 'forYou' && sort === 'recent';
     empty = (
       <EmptyState
         title={copy.title}
-        description={copy.description}
+        description={invitesPost && postingOpensShown ? 'Posts will show up here once posting opens.' : copy.description}
         action={
           tab === 'following' && sort === 'recent'
             ? { label: 'Explore', onPress: () => router.navigate('/explore') }

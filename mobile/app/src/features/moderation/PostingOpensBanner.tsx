@@ -23,7 +23,7 @@ const STRIP = cn('min-h-9 flex-row items-center gap-2 px-4 py-2', tw.offlineBg);
  * The last answer is kept on the device, so a repeat visit paints in the first
  * frame. Before there is any answer a closed contract holds the strip's height
  * empty, so the feed below does not jump when it arrives; an open or unreadable
- * answer collapses it (once, ever).
+ * answer collapses it, and a retry after a failed read does not bring it back.
  */
 function usePostingOpening() {
   const mayBeClosed = useCapabilities()?.postingMayBeClosed === true;
@@ -34,28 +34,33 @@ function usePostingOpening() {
     // Keeps asking while posting is closed; stops for good once it is open.
     refetchInterval: (q) => (q.state.data?.kind === 'open' ? false : REFRESH_MS),
   });
-  return { mayBeClosed, data: query.data, isError: query.isError };
+  return {
+    answered: !mayBeClosed || query.data !== undefined || query.isFetched,
+    text: mayBeClosed && query.data !== undefined ? postingOpensText(query.data) : null,
+    isError: query.isError,
+  };
 }
 
 /**
- * Whether the chain says posting is still closed, as the banner shows it: the
+ * Whether the chain says posting is still closed: the
  * composer holds its Post button meanwhile, as web does. Unknown counts as
  * open, so an unreadable answer never blocks a post the contract would take:
  * that includes a failed re-read, whose last answer the banner keeps showing.
  */
 export function usePostingClosed(): boolean {
-  const { mayBeClosed, data, isError } = usePostingOpening();
-  return mayBeClosed && !isError && data !== undefined && postingOpensText(data) !== null;
+  const { text, isError } = usePostingOpening();
+  return !isError && text !== null;
+}
+
+/** Whether the banner is up, for empty states that would otherwise invite a post under it. */
+export function usePostingOpensShown(): boolean {
+  return usePostingOpening().text !== null;
 }
 
 export function PostingOpensBanner() {
   const c = useColors();
-  const { mayBeClosed, data, isError } = usePostingOpening();
-  if (!mayBeClosed) return null;
-  if (data === undefined) {
-    return isError ? null : <View testID="posting-opens-placeholder" className="min-h-9" importantForAccessibility="no-hide-descendants" />;
-  }
-  const text = postingOpensText(data);
+  const { answered, text } = usePostingOpening();
+  if (!answered) return <View testID="posting-opens-placeholder" className="min-h-9" importantForAccessibility="no-hide-descendants" />;
   if (!text) return null;
   return (
     <View accessible accessibilityRole="text" accessibilityLabel={text} testID="posting-opens-banner" className={STRIP}>
