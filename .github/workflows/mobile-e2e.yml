@@ -51,13 +51,15 @@ env:
 
 jobs:
   # Which suites this run takes: the write suite only from master, and only with its secret. That
-  # is known only inside the secret's environment, which other branches may not enter.
+  # is known only inside the secret's environment, which other branches may not enter. Its outputs
+  # are plain words: GitHub drops an output holding any line of a secret, and a pretty-printed
+  # pool file has lines as short as `{`.
   plan:
     name: Pick the suites
     runs-on: ubuntu-latest
-    environment: ${{ github.ref == 'refs/heads/master' && 'mobile-e2e' || '' }}
+    environment: ${{ github.ref == 'refs/heads/master' && inputs.suite != 'smoke' && 'mobile-e2e' || '' }}
     outputs:
-      runs: ${{ steps.pick.outputs.runs }}
+      suites: ${{ steps.pick.outputs.suites }}
       personas: ${{ steps.pick.outputs.personas }}
     steps:
       - name: Pick
@@ -68,25 +70,28 @@ jobs:
           HAS_PERSONAS: ${{ secrets.YAPPR_E2E_PERSONAS_JSON != '' }}
         run: |
           personas=unused
-          smoke='{"suite":"smoke","variant":"testnet","environment":""}'
-          write='{"suite":"write","variant":"e2e","environment":"mobile-e2e"}'
           case "$REQUESTED" in
-            smoke) runs="[$smoke]" ;;
+            smoke) suites=smoke ;;
             write|both)
               if [ "$GITHUB_REF" = refs/heads/master ]; then
-                if [ "$HAS_PERSONAS" = true ]; then personas=ready; else personas=missing; write=''; fi
-                if [ "$REQUESTED" = both ]; then runs="[$smoke${write:+,$write}]"; else runs="[$write]"; fi
+                suites="$REQUESTED"
+                if [ "$HAS_PERSONAS" = true ]; then
+                  personas=ready
+                else
+                  personas=missing
+                  if [ "$REQUESTED" = both ]; then suites=smoke; else suites=none; fi
+                fi
               elif [ "$REQUESTED" = write ]; then
                 echo "::error::The write suite runs from master only, not $GITHUB_REF."
                 exit 1
               else
                 [ "$EXPLICIT" = true ] && echo "::notice::Skipping the write suite: it runs from master only, not $GITHUB_REF."
-                runs="[$smoke]"
+                suites=smoke
               fi
               ;;
             *) echo "::error::Unknown suite $REQUESTED"; exit 1 ;;
           esac
-          echo "runs=$runs" >> "$GITHUB_OUTPUT"
+          echo "suites=$suites" >> "$GITHUB_OUTPUT"
           echo "personas=$personas" >> "$GITHUB_OUTPUT"
 
   # Fails the run when the write suite was due but could not run. A job of its own, on Linux, so
@@ -102,26 +107,26 @@ jobs:
           PERSONAS: ${{ needs.plan.outputs.personas }}
         run: |
           if [ "$PERSONAS" = ready ]; then exit 0; fi
-          why="The signed-in write suite did not run: the YAPPR_E2E_PERSONAS_JSON secret is not set in the mobile-e2e environment (see the header of mobile-e2e.yml)."
+          why="The signed-in write suite did not run: the YAPPR_E2E_PERSONAS_JSON secret is not set in the mobile-e2e environment (see the header of mobile-e2e.yml). Once it is set, re-run all jobs, not only the failed ones."
           echo "::error title=Write suite not run::$why"
           printf '# Write suite: NOT RUN\n\n%s\n' "$why" >> "$GITHUB_STEP_SUMMARY"
           exit 1
 
   ios:
-    name: iOS simulator (${{ matrix.suite }}, ${{ matrix.variant }})
+    name: iOS simulator (${{ matrix.suite }}, ${{ matrix.suite == 'write' && 'e2e' || 'testnet' }})
     needs: plan
-    if: needs.plan.outputs.runs != '[]'
+    if: needs.plan.outputs.suites != 'none'
     runs-on: macos-26
     timeout-minutes: 120
     # Only the write leg reads the personas' secret.
-    environment: ${{ matrix.environment }}
+    environment: ${{ matrix.suite == 'write' && 'mobile-e2e' || '' }}
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(needs.plan.outputs.runs) }}
+        suite: ${{ fromJSON(needs.plan.outputs.suites == 'both' && '["smoke","write"]' || format('["{0}"]', needs.plan.outputs.suites)) }}
     env:
       E2E_SUITE: ${{ matrix.suite }}
-      APP_VARIANT: ${{ matrix.variant }}
+      APP_VARIANT: ${{ matrix.suite == 'write' && 'e2e' || 'testnet' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
