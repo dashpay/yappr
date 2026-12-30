@@ -1,0 +1,19 @@
+# Open the Blocked list from Settings > Privacy & Safety. The row starts behind
+# the tab bar, where Maestro counts it as visible but a tap lands on the
+# Notifications tab, so scroll the list to its end first.
+appId: ${APP_ID}
+---
+- runFlow:
+    file: open-link.yaml
+    env:
+      LINK: ${SCHEME}://settings?section=privacy
+- extendedWaitUntil:
+    visible:
+      id: privacy-blocked
+    timeout: 30000
+- swipe:
+    start: 50%, 70%
+    end: 50%, 25%
+- waitForAnimationToEnd
+- tapOn:
+    id: privacy-blocked

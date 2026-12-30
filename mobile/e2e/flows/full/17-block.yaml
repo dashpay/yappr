@@ -52,16 +52,7 @@ tags:
 - takeScreenshot: blocked-profile
 
 # The Blocked list (Settings > Privacy & Safety) has them.
-- runFlow:
-    file: ../../subflows/open-link.yaml
-    env:
-      LINK: ${SCHEME}://settings?section=privacy
-- extendedWaitUntil:
-    visible:
-      id: privacy-blocked
-    timeout: 30000
-- tapOn:
-    id: privacy-blocked
+- runFlow: ../../subflows/open-blocked-list.yaml
 - extendedWaitUntil:
     visible:
       id: blocked-${PEER_ID}
@@ -85,12 +76,7 @@ tags:
     visible:
       id: profile-follow
     timeout: 60000
-- runFlow:
-    file: ../../subflows/open-link.yaml
-    env:
-      LINK: ${SCHEME}://settings?section=privacy
-- tapOn:
-    id: privacy-blocked
+- runFlow: ../../subflows/open-blocked-list.yaml
 - extendedWaitUntil:
     visible:
       id: "blocked-list|blocked-empty"
