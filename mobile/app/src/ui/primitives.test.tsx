@@ -14,6 +14,7 @@ import { ConfirmDialog, confirmAlert } from './Dialog';
 import { EmptyState, ErrorState } from './EmptyState';
 import { IconButton } from './IconButton';
 import { LoadingState } from './LoadingState';
+import { MediaUrlProvider } from './media-url';
 import { chipStateOf, NetworkChip } from './NetworkChip';
 import { FIXTURE_AVATARS } from './post/fixture-avatars';
 import { RadioGroup } from './RadioGroup';
@@ -26,6 +27,7 @@ import { colors } from './tokens';
 import { toast, toastDuration, useToastStore } from './toast';
 import { ToastHost } from './ToastHost';
 import { followLabel, UserRow } from './UserRow';
+import { MEDIA_SOURCE_TIMEOUT_MS } from './use-media-source';
 import { hostViewAbove } from './testing/native-parent';
 import { WriteStatus } from './WriteStatus';
 
@@ -905,15 +907,55 @@ describe('Avatar', () => {
     expect(svgFromDataUri('https://example.com/a.png')).toBeNull();
   });
 
-  it('draws SVG locally, loads other URLs, and falls back on error', () => {
-    const { rerender } = render(<Avatar uri={FIXTURE_AVATARS.alice.uri} />);
+  it('draws SVG locally, loads other URLs, and falls back to the default avatar on error', () => {
+    const resolve = jest.fn(() => '<svg xmlns="http://www.w3.org/2000/svg"></svg>');
+    const { unmount } = render(<Avatar uri={FIXTURE_AVATARS.alice.uri} />);
     // Decorative (hidden from screen readers) unless tappable.
     expect(screen.getByTestId('avatar-svg', { includeHiddenElements: true })).toBeTruthy();
 
-    rerender(<Avatar uri="https://example.com/a.png" fallback={FIXTURE_AVATARS.bob.uri} />);
+    unmount();
+    render(
+      <AvatarSvgProvider resolve={resolve} defaultStyle="micah">
+        <Avatar avatar={{ uri: 'https://example.com/a.png', dicebear: null }} identityId="id-failed" />
+      </AvatarSvgProvider>,
+    );
+    expect(resolve).not.toHaveBeenCalled();
     const image = screen.getByTestId('avatar-image', { includeHiddenElements: true });
     act(() => image.props.onError?.({ nativeEvent: { error: 'HTTP 404' } }));
-    expect(screen.getByTestId('avatar-fallback', { includeHiddenElements: true })).toBeTruthy();
+    expect(resolve).toHaveBeenCalledWith('id-failed', 'micah', 'id-failed');
+    expect(screen.getByTestId('avatar-svg', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByTestId('avatar-image', { includeHiddenElements: true })).toBeNull();
+
+    // A recycled cell tries the next person's picture.
+    screen.rerender(
+      <AvatarSvgProvider resolve={resolve} defaultStyle="micah">
+        <Avatar avatar={{ uri: 'https://example.com/b.png', dicebear: null }} identityId="id-next" />
+      </AvatarSvgProvider>,
+    );
+    expect(screen.getByTestId('avatar-image', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByTestId('avatar-svg', { includeHiddenElements: true })).toBeNull();
+  });
+
+  it('keeps an IPFS picture that is still downloading, and tries the next gateway for one that is not', () => {
+    jest.useFakeTimers();
+    try {
+      const gateways = ['one.example', 'two.example'].map((domain) => ({ domain, format: 'path' as const }));
+      render(
+        <MediaUrlProvider ipfsGateways={gateways}>
+          <Avatar avatar={{ uri: 'ipfs://QmYwAPJzv5CZsnA625s3Xf2nemtYgPpHdWEz79ojWnPbdG', dicebear: null }} identityId="id-ipfs" />
+        </MediaUrlProvider>,
+      );
+      const image = () => screen.getByTestId('avatar-image', { includeHiddenElements: true });
+      const shown = () => JSON.stringify(image().props.source);
+      act(() => jest.advanceTimersByTime(MEDIA_SOURCE_TIMEOUT_MS - 1000));
+      act(() => image().props.onProgress?.({ nativeEvent: { loaded: 1, total: 2 } }));
+      act(() => jest.advanceTimersByTime(MEDIA_SOURCE_TIMEOUT_MS - 1000));
+      expect(shown()).toContain('one.example');
+      act(() => jest.advanceTimersByTime(MEDIA_SOURCE_TIMEOUT_MS));
+      expect(shown()).toContain('two.example');
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('draws a DiceBear recipe from the engine-rendered SVG, cached by style and seed', async () => {

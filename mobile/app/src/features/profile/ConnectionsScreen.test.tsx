@@ -62,11 +62,11 @@ const flush = () =>
 const search = (text: string) =>
   act(() => mockOptions.headerSearchBarOptions?.onChangeText?.({ nativeEvent: { text } }));
 
-function renderConnections(kind: 'followers' | 'following' = 'followers') {
+function renderConnections(kind: 'followers' | 'following' = 'followers', id = VIEWER) {
   return render(
     <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } }}>
       <QueryClientProvider client={queryClient}>
-        <ConnectionsScreen id={VIEWER} kind={kind} />
+        <ConnectionsScreen id={id} kind={kind} />
       </QueryClientProvider>
     </SafeAreaProvider>,
   );
@@ -146,5 +146,18 @@ describe('ConnectionsScreen', () => {
     renderConnections('following');
     await flush();
     expect(screen.getByText('Not following anyone yet')).toBeTruthy();
+  });
+
+  it('advises on gaining followers only on the viewer’s own list', async () => {
+    fakeEngine.method('graph.followers').mockResolvedValue({ items: [], cursor: null, hasMore: false });
+    renderConnections();
+    await flush();
+    expect(screen.getByText('Share interesting content to gain followers')).toBeTruthy();
+    screen.unmount();
+
+    renderConnections('followers', 'Bob11111111111111111111111111111111111111111');
+    await flush();
+    expect(screen.getByText('No followers yet')).toBeTruthy();
+    expect(screen.queryByText('Share interesting content to gain followers')).toBeNull();
   });
 });

@@ -9,10 +9,10 @@ import { formatNumber, getSocialLinkUrl } from '~/lib-allowlist';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/** "Joined Sep 2026" (copy `profile.joined`); "Joined recently" without a profile document's date, as web's. */
-export function joinedLabel(date: Date | string | undefined): string {
+/** "Joined Sep 2026" (copy `profile.joined`); null without a profile document's date, since nothing else says when. */
+export function joinedLabel(date: Date | string | undefined): string | null {
   const at = date ? new Date(date) : null;
-  if (!at || Number.isNaN(at.getTime())) return 'Joined recently';
+  if (!at || Number.isNaN(at.getTime())) return null;
   return `Joined ${MONTHS[at.getMonth()]} ${at.getFullYear()}`;
 }
 

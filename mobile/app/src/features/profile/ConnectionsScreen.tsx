@@ -31,12 +31,12 @@ export type ConnectionKind = 'followers' | 'following';
 const COPY = {
   followers: {
     title: 'Followers',
-    empty: { title: 'No followers yet', description: 'Share interesting content to gain followers' },
+    empty: { title: 'No followers yet', ownDescription: 'Share interesting content to gain followers' },
     icon: UsersIcon,
   },
   following: {
     title: 'Following',
-    empty: { title: 'Not following anyone yet', description: 'Find interesting people to follow on Yappr' },
+    empty: { title: 'Not following anyone yet', ownDescription: 'Find interesting people to follow on Yappr' },
     icon: UserGroupIcon,
   },
 } as const;
@@ -153,7 +153,7 @@ export function ConnectionsScreen({ id, kind }: { id: string; kind: ConnectionKi
     empty = <EmptyState title="No users found with that name" icon={copy.icon} testID="connections-no-match" />;
   } else {
     empty = (
-      <EmptyState title={copy.empty.title} description={copy.empty.description} icon={copy.icon} testID="connections-empty" />
+      <EmptyState title={copy.empty.title} description={id === viewerId ? copy.empty.ownDescription : undefined} icon={copy.icon} testID="connections-empty" />
     );
   }
 

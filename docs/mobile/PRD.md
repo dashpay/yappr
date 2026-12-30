@@ -311,7 +311,7 @@ As any user, I want a feed of everyone's recent posts, so that I can see what's 
 - Home opens on the last used tab (FEED-03), else For You.
 - For You lists posts newest first: on v2 the global timeline in the feed language (FEED-10), on dev one global timeline. Reposts and quotes appear as on web (FEED-08).
 - First load with no cache shows 4 post skeletons and "Connecting to Dash Platform…" under them while the engine boots.
-- Empty: "No posts yet / Be the first to share something!".
+- Empty: "No posts yet / Be the first to share something!". While posting is closed: "No posts yet / Posts will show up here once posting opens."
 - End of list: "You've reached the end." There is no link to an earlier Yappr: the testnet release is a clean start (D21/D22).
 - Private, NSFW-hidden and blocked content follows G-6, G-14, G-15.
 
@@ -663,7 +663,7 @@ As a reader, I want to follow someone, so that their posts show in my Following 
 As anyone, I want to see who follows whom, so that I can find people.
 - Tapping a count opens "Followers" or "Following" for that profile: user rows with avatar, name, `@username`, a two-line bio and a follow button ("Follow", "Following", or "Follow back" when they follow the viewer).
 - A search field filters by username (3 characters or more; DPNS prefix) and shows "No users found with that name".
-- Empty: "No followers yet / Share interesting content to gain followers"; "Not following anyone yet / Find interesting people to follow on Yappr".
+- Empty: "No followers yet / Share interesting content to gain followers"; "Not following anyone yet / Find interesting people to follow on Yappr". On someone else's list, the title only.
 - Load error: "Could not load followers. Check your connection and try again." with "Try again".
 
 #### PROF-05 · My profile · P0 · all
@@ -727,7 +727,7 @@ As a reader, I want one place to discover posts, people and tags, so that I find
 As a reader, I want to see which tags are active, so that I can join popular conversations.
 - A ranked list of tags: rank, `#tag` or `$tag`, and a count. On dev the count is likes in the last 24h ("128 likes"), as web's proved ranking; on v2 it is posts among recent posts ("12 posts").
 - Tapping a row opens the hashtag page.
-- Loading: "Loading trending hashtags…". Empty: "No trending tags yet / Post with #hashtags or $cashtags to see them here!".
+- Loading: "Loading trending hashtags…". Empty: "No trending tags yet / Post with #hashtags or $cashtags to see them here!" (while posting is closed: "Trending tags will show up here once posting opens.").
 
 #### EXPL-03 · Top posts · P0 · dev (`topSort`)
 As a reader, I want the most-liked posts, so that I see the best of Yappr.

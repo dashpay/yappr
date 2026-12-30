@@ -273,8 +273,8 @@ export interface CapabilitiesDTO {
   /** The same for the storefront (v11, `storefrontListingsCarryModLane`): its reports resolve to "hidden". */
   storefrontModeratorsHide: boolean
   /**
-   * The social contract is closed by a `notYetUsable` interim until the first moderation team is
-   * seated: ask `moderation.postingOpening()` for the "Posting opens on <date>" banner.
+   * The social contract elects its moderators, so a `notYetUsable` interim may keep it closed until
+   * the first team is seated: `moderation.postingOpening()` says whether it does, and until when.
    */
   postingMayBeClosed: boolean
   /** The highest report reason code the contract accepts: 8, or 9 (sexual content involving minors) on v13. */

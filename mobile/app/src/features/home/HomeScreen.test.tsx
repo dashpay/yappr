@@ -229,6 +229,17 @@ describe('Home', () => {
     expect(screen.getByText('Be the first to share something!')).toBeTruthy();
   });
 
+  it('does not invite a first post while posting is closed', async () => {
+    fakeEngine.setStatus({ state: 'ready', info: { capabilities: { ...CAPABILITIES, postingMayBeClosed: true } } });
+    fakeEngine.method('moderation.postingOpening').mockResolvedValue({ kind: 'pending' });
+    home().mockResolvedValue(page([]));
+    await renderHome();
+
+    expect(screen.getByTestId('posting-opens-banner')).toBeTruthy();
+    expect(screen.getByText('Posts will show up here once posting opens.')).toBeTruthy();
+    expect(screen.queryByText('Be the first to share something!')).toBeNull();
+  });
+
   it('shows the error state with nothing cached, and retries (G-11)', async () => {
     home().mockRejectedValue(Object.assign(new Error('down'), { code: 'ENGINE_UNAVAILABLE' }));
     await renderHome();

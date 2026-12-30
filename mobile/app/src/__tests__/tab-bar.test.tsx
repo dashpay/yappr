@@ -49,12 +49,16 @@ describe('the Messages tab', () => {
   it('is there with a messaging contract, and gone without one', async () => {
     await renderTabs();
     expect(screen.getByTestId('tab-messages')).toBeTruthy();
+    expect(screen.getByLabelText('Profile, tab, 5 of 5')).toBeTruthy();
     screen.unmount();
 
     const features = jest.replaceProperty(config, 'features', { messages: false, blocks: false, store: false, blog: false });
     await renderTabs();
     expect(screen.queryByTestId('tab-messages')).toBeNull();
     expect(screen.getByTestId('tab-notifications')).toBeTruthy();
+    // VoiceOver counts the tabs shown, not the hidden one.
+    expect(screen.getByLabelText('Home, tab, 1 of 4')).toBeTruthy();
+    expect(screen.getByLabelText('Profile, tab, 4 of 4')).toBeTruthy();
     features.restore();
   });
 });

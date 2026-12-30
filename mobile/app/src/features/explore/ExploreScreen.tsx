@@ -10,7 +10,7 @@ import { queryKeys } from '~/data/keys';
 import { useEngineQuery, usePullToRefresh } from '~/data/queries';
 import { useCapabilities } from '~/data/session';
 import { BlogsLink } from '~/features/blog/BlogsLink';
-import { PostingOpensBanner } from '~/features/moderation/PostingOpensBanner';
+import { PostingOpensBanner, usePostingOpensShown } from '~/features/moderation/PostingOpensBanner';
 import { openHashtag } from '~/features/post/post-navigation';
 import { refetchCardReads } from '~/features/post/poll-vote';
 import { PostItem } from '~/features/post/PostItem';
@@ -95,6 +95,7 @@ export function ExploreScreen() {
   const c = useColors();
   const capabilities = useCapabilities();
   const offline = useOffline();
+  const postingOpensShown = usePostingOpensShown();
   const prefs = useExplorePrefs();
   const segments = exploreSegments(capabilities);
   const segment = shownSegment(prefs.segment, segments);
@@ -200,7 +201,7 @@ export function ExploreScreen() {
     empty = (
       <EmptyState
         title={copy.empty}
-        description={copy.emptyDescription}
+        description={segment === 'trending' && postingOpensShown ? 'Trending tags will show up here once posting opens.' : copy.emptyDescription}
         icon={EMPTY_ICON[segment]}
         testID={`explore-${segment}-empty`}
       />

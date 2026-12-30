@@ -89,6 +89,14 @@ describe('useMediaSource', () => {
     expect(result.current.loaded).toBe(false);
   });
 
+  it('starts a new list from its top while nothing has painted, so the default gateway skips none', () => {
+    const { result, rerender } = renderHook(({ list }: { list: string[] }) => useMediaSource(list), {
+      initialProps: { list: ['c'] },
+    });
+    rerender({ list: ['a', 'b', 'c'] });
+    expect(result.current.uri).toBe('a');
+  });
+
   it('retries from the first source after failing', () => {
     const { result } = renderHook(() => useMediaSource(['a', 'b']));
     act(() => jest.advanceTimersByTime(MEDIA_SOURCE_TIMEOUT_MS));

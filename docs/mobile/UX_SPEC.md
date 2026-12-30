@@ -1537,7 +1537,7 @@ No age line and no moderation lecture in the gate (2026-10-20 launch polish): th
 | home.recent / top | Recent / Top **(web)** |
 | window.3days / 24h / all | 3 days / 24h / All time **(web)** |
 | home.connecting | Connecting to Dash Platform… **(web)** |
-| home.empty.forYou | No posts yet / Be the first to share something! **(web)** |
+| home.empty.forYou | No posts yet / Be the first to share something! While posting is closed: Posts will show up here once posting opens. **(web)** |
 | home.empty.following | Your following feed is empty / Follow some people to see their posts here! **(web)** |
 | home.empty.following.action | Explore |
 | home.empty.top | No liked posts yet / The most-liked posts will appear here **(web)** |
@@ -1742,8 +1742,8 @@ A like, repost, bookmark or reply on a post this device just made and has not se
 | lists.followers / following | Followers / Following **(web)** |
 | lists.searchPlaceholder | Search by username... **(web)** |
 | lists.noMatch | No users found with that name **(web)** |
-| lists.empty.followers | No followers yet / Share interesting content to gain followers **(web)** |
-| lists.empty.following | Not following anyone yet / Find interesting people to follow on Yappr **(web)** |
+| lists.empty.followers | No followers yet / Share interesting content to gain followers (the second line on the viewer's own list only) **(web)** |
+| lists.empty.following | Not following anyone yet / Find interesting people to follow on Yappr (the second line on the viewer's own list only) **(web)** |
 | lists.error | Could not load {followers}. Check your connection and try again. **(web)** |
 | row.followsYou | Follows you |
 
@@ -1755,7 +1755,7 @@ A like, repost, bookmark or reply on a post this device just made and has not se
 | explore.search | Search Yappr **(web: search page title)** |
 | explore.segments | Trending / Top / Creators |
 | explore.trending.loading | Loading trending hashtags… **(web)** |
-| explore.trending.empty | No trending tags yet / Post with #hashtags or $cashtags to see them here! **(web)** |
+| explore.trending.empty | No trending tags yet / Post with #hashtags or $cashtags to see them here! While posting is closed: Trending tags will show up here once posting opens. **(web)** |
 | explore.trending.count | {N} posts (v2) / {N} likes (`topSort` on) **(web)** |
 | explore.top.loading | Loading top posts… **(web)** |
 | explore.top.empty | No liked posts yet / The most-liked posts will appear here **(web)** |
