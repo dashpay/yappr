@@ -62,21 +62,20 @@ describe('PostingOpensBanner', () => {
   it.each([{ kind: 'open' }, { kind: 'unknown' }] as const)('shows nothing for a %j answer', async (answer) => {
     setup(closedCapabilities, answer);
     await act(async () => {});
-    expect(screen.queryByTestId('posting-opens-banner')).toBeNull();
-    expect(screen.queryByTestId('posting-opens-placeholder', { includeHiddenElements: true })).toBeNull();
+    expect(screen.toJSON()).toBeNull();
   });
 
-  it('holds the strip\'s height empty until the first answer, so the feed does not jump', async () => {
+  it('takes no room above the feed until there is an answer, then shows the strip', async () => {
     let resolve!: (answer: PostingOpeningDTO) => void;
     setup(closedCapabilities, new Promise<PostingOpeningDTO>((r) => (resolve = r)));
-    expect(screen.getByTestId('posting-opens-placeholder', { includeHiddenElements: true })).toBeTruthy();
-    expect(screen.queryByTestId('posting-opens-banner')).toBeNull();
+    await act(async () => {});
+    expect(fakeEngine.method('moderation.postingOpening')).toHaveBeenCalledTimes(1);
+    expect(screen.toJSON()).toBeNull();
     await act(async () => resolve({ kind: 'soon' }));
-    expect(screen.queryByTestId('posting-opens-placeholder', { includeHiddenElements: true })).toBeNull();
     expect(screen.getByTestId('posting-opens-banner')).toBeTruthy();
   });
 
-  it('drops the placeholder when the read fails', async () => {
+  it('draws nothing when the read fails', async () => {
     fakeEngine.setStatus({ state: 'ready', info: { capabilities: closedCapabilities } });
     fakeEngine.method('moderation.postingOpening').mockRejectedValue(new Error('offline'));
     render(
@@ -85,32 +84,13 @@ describe('PostingOpensBanner', () => {
       </QueryClientProvider>,
     );
     await act(async () => {});
-    expect(screen.queryByTestId('posting-opens-placeholder', { includeHiddenElements: true })).toBeNull();
-    expect(screen.queryByTestId('posting-opens-banner')).toBeNull();
-  });
-
-  it('does not bring the placeholder back while a failed read is retried', async () => {
-    fakeEngine.setStatus({ state: 'ready', info: { capabilities: closedCapabilities } });
-    const read = fakeEngine.method('moderation.postingOpening').mockRejectedValueOnce(new Error('offline'));
-    render(
-      <QueryClientProvider client={queryClient}>
-        <PostingOpensBanner />
-      </QueryClientProvider>,
-    );
-    await act(async () => {});
-    read.mockReturnValue(new Promise(() => undefined));
-    await act(async () => {
-      queryClient.refetchQueries().catch(() => undefined);
-    });
-    expect(read).toHaveBeenCalledTimes(2);
-    expect(screen.queryByTestId('posting-opens-placeholder', { includeHiddenElements: true })).toBeNull();
+    expect(screen.toJSON()).toBeNull();
   });
 
   it('asks nothing, and draws nothing, on a contract that is not closed by an interim', async () => {
     setup(openCapabilities, { kind: 'at', atMs: ATMS });
     await act(async () => {});
     expect(fakeEngine.method('moderation.postingOpening')).not.toHaveBeenCalled();
-    expect(screen.queryByTestId('posting-opens-banner')).toBeNull();
-    expect(screen.queryByTestId('posting-opens-placeholder', { includeHiddenElements: true })).toBeNull();
+    expect(screen.toJSON()).toBeNull();
   });
 });

@@ -21,9 +21,9 @@ const STRIP = cn('min-h-9 flex-row items-center gap-2 px-4 py-2', tw.offlineBg);
  * its own once a team is seated.
  *
  * The last answer is kept on the device, so a repeat visit paints in the first
- * frame. Before there is any answer a closed contract holds the strip's height
- * empty, so the feed below does not jump when it arrives; an open or unreadable
- * answer collapses it, and a retry after a failed read does not bring it back.
+ * frame. Before there is any answer the strip takes no room: for all but a
+ * contract's first days that answer is "open", so room held for it was a blank
+ * gap above the feed on every launch without a remembered answer.
  */
 function usePostingOpening() {
   const mayBeClosed = useCapabilities()?.postingMayBeClosed === true;
@@ -35,7 +35,6 @@ function usePostingOpening() {
     refetchInterval: (q) => (q.state.data?.kind === 'open' ? false : REFRESH_MS),
   });
   return {
-    answered: !mayBeClosed || query.data !== undefined || query.isFetched,
     text: mayBeClosed && query.data !== undefined ? postingOpensText(query.data) : null,
     isError: query.isError,
   };
@@ -59,8 +58,7 @@ export function usePostingOpensShown(): boolean {
 
 export function PostingOpensBanner() {
   const c = useColors();
-  const { answered, text } = usePostingOpening();
-  if (!answered) return <View testID="posting-opens-placeholder" className="min-h-9" importantForAccessibility="no-hide-descendants" />;
+  const { text } = usePostingOpening();
   if (!text) return null;
   return (
     <View accessible accessibilityRole="text" accessibilityLabel={text} testID="posting-opens-banner" className={STRIP}>
