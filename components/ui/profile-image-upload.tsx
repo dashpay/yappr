@@ -187,8 +187,9 @@ export function ProfileImageUpload({
           onLoad={() => setSettledUrl(currentUrl)}
           onError={() => setSettledUrl(currentUrl)}
           fallback={
-            <div className="absolute inset-0 flex items-center justify-center bg-gray-100 dark:bg-gray-800">
-              <PhotoIcon className="h-8 w-8 text-gray-400" />
+            <div className="absolute inset-0 flex flex-col items-center justify-center bg-gray-100 px-2 text-center dark:bg-gray-800">
+              <PhotoIcon className="mb-2 h-8 w-8 text-gray-400" />
+              <span className="text-sm text-gray-500 dark:text-gray-400">{placeholder}</span>
             </div>
           }
         />

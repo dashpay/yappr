@@ -9,6 +9,8 @@ const state = {
 declare global {
   interface Window {
     tipTest: { state: typeof state }
+    /** The stored avatar of every account, for the Imgur notice. */
+    storedAvatar?: string
   }
 }
 
@@ -27,5 +29,6 @@ export const tipService = {
 }
 
 export const unifiedProfileService = {
+  getAvatarUrl: async () => window.storedAvatar ?? '',
   getPaymentUris: async () => [{ scheme: 'dash:', uri: 'dash:yWUs17ht6ZcAw2EgZkEetnaLW9uX3aWfsw', label: 'Dash' }],
 }

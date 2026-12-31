@@ -16,6 +16,7 @@ import { config } from '~/config';
 import { useCapabilities, useSession } from '~/data/session';
 import { accountName } from '~/features/auth/accounts';
 import { NetworkChipButton } from '~/features/network/NetworkChipButton';
+import { ImgurAvatarCard } from '~/features/profile/ImgurAvatarCard';
 import { cn } from '~/lib-allowlist';
 import { useAppearance } from '~/state/appearance';
 import { Avatar } from '~/ui/Avatar';
@@ -61,13 +62,19 @@ function AccountSummary() {
   );
 }
 
+/** The Imgur notice above the account row: its own component, so signed-out Settings reads no profile. */
+function AvatarNotice({ identityId }: { identityId: string }) {
+  const avatarUri = useViewerProfile().data?.avatar.uri;
+  return <ImgurAvatarCard identityId={identityId} avatarUri={avatarUri} className="mx-4 mt-4" />;
+}
+
 /**
  * Settings (UX_SPEC §4.25, PRD SET-01). Signed out it keeps Privacy & Safety
  * (content settings), Appearance and About (Troubleshooting is at the bottom
  * of About), and offers sign-in in place of the account.
  */
 export function SettingsScreen() {
-  const { signedIn, status, accounts } = useSession();
+  const { signedIn, status, accounts, session } = useSession();
   const capabilities = useCapabilities();
   const theme = useAppearance((s) => s.theme);
   const go = (href: Href) => () => router.push(href);
@@ -75,6 +82,8 @@ export function SettingsScreen() {
   return (
     <SettingsScroll testID="settings-root">
       <SettingsHeader title={copy.title} large />
+
+      {session ? <AvatarNotice identityId={session.identityId} /> : null}
 
       <SettingsGroup>
         {signedIn ? (

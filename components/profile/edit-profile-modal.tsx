@@ -22,6 +22,8 @@ import { fieldLimits } from '@/lib/field-limits'
 interface EditProfileModalProps {
   /** The profile to edit; null keeps the dialog closed. */
   initial: ProfileDraft | null
+  /** Opens on the avatar editor, and closes once an avatar is saved there. */
+  startAtAvatar?: boolean
   userId: string
   displayNamePlaceholder?: string
   bannerUri?: string
@@ -77,14 +79,14 @@ function fieldsOf({ displayName, bio, location, website, pronouns, nsfw }: Profi
 }
 
 function EditProfileDialog({
-  initial, requestCloseRef, userId, displayNamePlaceholder, bannerUri, avatarKey, bannerKey, isSaving, createsProfile, yapprClosed, onCancel, onSave, onAvatarSaved, onBannerSaved,
+  initial, startAtAvatar = false, requestCloseRef, userId, displayNamePlaceholder, bannerUri, avatarKey, bannerKey, isSaving, createsProfile, yapprClosed, onCancel, onSave, onAvatarSaved, onBannerSaved,
 }: Omit<EditProfileModalProps, 'initial'> & { initial: ProfileDraft; requestCloseRef: MutableRefObject<() => void> }) {
   const [fields, setFields] = useState<ProfileFields>(() => fieldsOf(initial))
   const [links, setLinks] = useState<Keyed<SocialLink>[]>(() => initial.socialLinks.map((link) => ({ key: rowKey(), ...link })))
   const [tips, setTips] = useState<Keyed<TipRow>[]>(() => initial.paymentUris.map((uri) => ({ key: rowKey(), ...tipRowFromUri(uri, DEFAULT_TIP_SCHEME) })))
   const [extrasOpen, setExtrasOpen] = useState(false)
   const [showAllErrors, setShowAllErrors] = useState(false)
-  const [view, setView] = useState<View>('form')
+  const [view, setView] = useState<View>(startAtAvatar ? 'avatar' : 'form')
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   const websiteMax = fieldLimits('social', 'yapprProfile', 'website').maxLength
   const [initialKey] = useState(() => draftKey({ ...initial, website: normalizeWebsite(initial.website, websiteMax) }))
@@ -162,7 +164,7 @@ function EditProfileDialog({
         <div data-testid="edit-profile-body" className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {view === 'avatar' && (
             <div className="p-4">
-              <AvatarCustomization compact onSave={() => { onAvatarSaved(); setView('form') }} />
+              <AvatarCustomization compact onSave={() => { onAvatarSaved(); if (startAtAvatar && !dirty) onCancel(); else setView('form') }} />
             </div>
           )}
           {view === 'banner' && (

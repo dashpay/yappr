@@ -561,6 +561,48 @@ describe('ProfileScreen', () => {
     expect(screen.queryByText('Get a username')).toBeNull();
   });
 
+  it('asks the owner of an Imgur avatar, and nobody else, to upload it again on yap.pr', async () => {
+    const imgur = (id: string, uri = 'https://i.imgur.com/AbCdEf1.jpeg') =>
+      profile({ id, avatar: { uri, dicebear: null }, viewer: { follows: false, blocks: false, blockedBy: null, isSelf: id === VIEWER } });
+    const openBrowser = jest.spyOn(WebBrowser, 'openBrowserAsync').mockResolvedValue({ type: WebBrowser.WebBrowserResultType.OPENED });
+
+    fakeEngine.method('profiles.get').mockResolvedValue(imgur(OTHER));
+    const other = renderProfile();
+    await flush();
+    expect(screen.getByTestId('profile-name')).toBeTruthy();
+    expect(screen.queryByTestId('imgur-avatar-card')).toBeNull();
+    other.unmount();
+
+    fakeEngine.method('profiles.get').mockResolvedValue(imgur(VIEWER));
+    const own = renderProfile(VIEWER, { ownTab: true });
+    await flush();
+    fireEvent.press(screen.getByTestId('imgur-avatar-card-open'));
+    expect(openBrowser).toHaveBeenCalledWith(`${config.webBaseUrl}/user?id=${VIEWER}&edit=avatar`);
+    fireEvent.press(screen.getByTestId('imgur-avatar-card-dismiss'));
+    expect(screen.queryByTestId('imgur-avatar-card')).toBeNull();
+    own.unmount();
+
+    const again = renderProfile(VIEWER, { ownTab: true });
+    await flush();
+    expect(screen.queryByTestId('imgur-avatar-card')).toBeNull();
+    again.unmount();
+
+    // Another Imgur picture is a new problem; one from anywhere else is none.
+    queryClient.clear();
+    fakeEngine.method('profiles.get').mockResolvedValue(imgur(VIEWER, 'https://i.imgur.com/Zz99999.png'));
+    const changed = renderProfile(VIEWER, { ownTab: true });
+    await flush();
+    expect(screen.getByTestId('imgur-avatar-card')).toBeTruthy();
+    changed.unmount();
+
+    queryClient.clear();
+    fakeEngine.method('profiles.get').mockResolvedValue(imgur(VIEWER, 'https://example.com/me.png'));
+    renderProfile(VIEWER, { ownTab: true });
+    await flush();
+    expect(screen.getByTestId('profile-name')).toBeTruthy();
+    expect(screen.queryByTestId('imgur-avatar-card')).toBeNull();
+  });
+
   it('claims no joined date for an identity without a profile document, nor when the read fails', async () => {
     fakeEngine
       .method('profiles.get')

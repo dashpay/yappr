@@ -19,6 +19,7 @@ import { useAuth } from '@/contexts/auth-context'
 import { useSdk } from '@/contexts/sdk-context'
 import { profileModerationReadStep } from '@/lib/profile/profile-moderation-read'
 import { appendProfilePostsPage, commitProfileFirstPage, emptyProfilePosts, profilePostsScope } from '@/lib/profile/profile-posts-state'
+import { currentPagePath, loginRoute } from '@/lib/auth/return-to'
 import { useRequireAuth } from '@/hooks/use-require-auth'
 import { useInfiniteScroll } from '@/hooks/use-infinite-scroll'
 import { useBlockProvenance } from '@/hooks/use-block'
@@ -45,6 +46,7 @@ import { UsernameModal } from '@/components/dpns/username-modal'
 import { useDocumentTitle } from '@/hooks/use-document-title'
 import { ProfileHeader, type ProfileData } from '@/components/profile/profile-header'
 import { ProfileTabs, type ProfileBlog } from '@/components/profile/profile-tabs'
+import { ImgurAvatarNotice } from '@/components/profile/imgur-avatar-notice'
 import { ProfileModerationPanel } from '@/components/profile/profile-moderation-panel'
 import { useIsSeatedModerator } from '@/hooks/use-moderator-view'
 import { EditProfileModal } from '@/components/profile/edit-profile-modal'
@@ -140,6 +142,7 @@ function UserProfileView({ requestedUserId, userId }: { requestedUserId: string 
   // Editing (own profile only): the profile the dialog opened with, or null when closed.
   const [editInitial, setEditInitial] = useState<ProfileDraft | null>(null)
   const isEditing = editInitial !== null
+  const [editAvatar, setEditAvatar] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const [avatarKey, setAvatarKey] = useState(0)
   const [bannerKey, setBannerKey] = useState(0)
@@ -439,7 +442,7 @@ function UserProfileView({ requestedUserId, userId }: { requestedUserId: string 
     check().catch((err) => logger.error('Identity check failed:', err))
   }, [profileDocumentMissing, isOwnProfile, viewerId, isLoading, logout])
 
-  const startEdit = useCallback(async () => {
+  const startEdit = useCallback(async (target: 'profile' | 'avatar' = 'profile') => {
     // A profile that failed to load reads as missing, and an edit from its blank
     // draft would erase every field of the real one. Only a strict "none" counts.
     if (profileDocumentMissing && viewerId) {
@@ -450,6 +453,7 @@ function UserProfileView({ requestedUserId, userId }: { requestedUserId: string 
         return
       }
     }
+    setEditAvatar(target === 'avatar')
     setEditInitial({
       // Without a profile the name shown is a stand-in; start from the DPNS label.
       displayName: (profileDocumentMissing ? dpnsLabel?.slice(0, profileTextLimits().displayName) : profile?.displayName) || '',
@@ -474,14 +478,21 @@ function UserProfileView({ requestedUserId, userId }: { requestedUserId: string 
     setProfile((prev) => (prev ? { ...prev, displayName: name } : prev))
   }
 
-  // `?edit=true` deep-links into edit mode once, then drops the parameter.
+  // `?edit=true` deep-links into edit mode once, then drops the parameter; `?edit=avatar` into the avatar editor.
+  const editParam = searchParams.get('edit')
   useEffect(() => {
     if (!isOwnProfile || isLoading) return
-    if (searchParams.get('edit') === 'true' && !isEditing) {
-      startEdit().catch((err) => logger.error('Failed to start editing:', err))
+    if ((editParam === 'true' || editParam === 'avatar') && !isEditing) {
+      startEdit(editParam === 'avatar' ? 'avatar' : 'profile').catch((err) => logger.error('Failed to start editing:', err))
       replaceQueryParam('edit', null)
     }
-  }, [isOwnProfile, isLoading, searchParams, isEditing, startEdit])
+  }, [isOwnProfile, isLoading, editParam, isEditing, startEdit])
+
+  // The mobile app sends its users here to upload a picture, usually signed out: sign in first, then come back.
+  const signInToEdit = editParam === 'avatar' && userId !== null && !isAuthRestoring && !currentUser
+  useEffect(() => {
+    if (signInToEdit) router.replace(loginRoute(currentPagePath()))
+  }, [signInToEdit, router])
 
   // `?tip=<uri>` deep-links to one of the profile's payment addresses.
   useEffect(() => {
@@ -697,6 +708,17 @@ function UserProfileView({ requestedUserId, userId }: { requestedUserId: string 
               }}
             />
 
+            {isOwnProfile && (
+              <ImgurAvatarNotice
+                key={avatarKey}
+                identityId={userId}
+                className="mx-4 mb-4"
+                onUpload={() => {
+                  startEdit('avatar').catch((err) => logger.error('Failed to start editing:', err))
+                }}
+              />
+            )}
+
             {showsHiddenProfileStub && (profileHidden
               ? <HiddenContentStub noun="profile" moderation={profileModeration?.moderation} documentId={userId} />
               : <HiddenContentStub noun="profile" documentId={userId} text="This profile's details can't be shown right now." />)}
@@ -783,6 +805,7 @@ function UserProfileView({ requestedUserId, userId }: { requestedUserId: string 
 
       <EditProfileModal
         initial={isOwnProfile ? editInitial : null}
+        startAtAvatar={editAvatar}
         userId={userId}
         displayNamePlaceholder={dpnsLabel}
         bannerUri={profile?.bannerUri}
