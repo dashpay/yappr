@@ -52,3 +52,5 @@ export { postingOpensText } from '@/lib/posting-opens';
 export { extractMentions } from '@/lib/post-helpers';
 // A profile's social-link handle as a link (x.com/…, github.com/…), or null when it can't be one. Imports nothing.
 export { getSocialLinkUrl } from '@/lib/profile-links';
+// Whether an avatar is on Imgur, which refuses the image proxy, and what its owner is told. Imports nothing.
+export { IMGUR_AVATAR_REASON, IMGUR_AVATAR_TITLE, isImgurImage } from '@/lib/profile/imgur-avatar';

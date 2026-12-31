@@ -1030,6 +1030,7 @@ Each screen lists: route, stories, layout from top to bottom, states, interactio
 - **Avatar:** `profile` size overlapping the banner by 44, ring 4 in `bg`.
 - **Buttons (own):** "Edit profile" (outline sm); header gear → Settings (iOS) or overflow menu (Android) with Bookmarks, Blocked accounts, Settings, Share profile, Switch account.
 - **Buttons (others):** Message `IconButton` (`EnvelopeIcon`, outline circle 32), Follow button (2.10 states). "⋯" menu: Share profile, Copy profile link, Block / Unblock.
+- **Avatar on Imgur (own):** a dismissible card under the header (4.25 too), styled as the username card, copy `avatar.imgur*`.
 - **Nameless:** name line shows the truncated ID (monospace, tap to copy).
 - **Blocked:** tabs replaced by the blocked notice (copy 5.6).
 - **NSFW profile:** interstitial replaces everything below the header bar (copy 5.6).
@@ -1282,6 +1283,7 @@ Each screen lists: route, stories, layout from top to bottom, states, interactio
 └─────────────────────────────────┘
 ```
 
+- An own avatar on Imgur puts the `avatar.imgur*` card (4.12) above the account row.
 - iOS: inset grouped list, chevrons. Android: flat Material list with section headers and leading icons, no chevrons.
 
 ### 4.26 Settings: Account
@@ -1513,6 +1515,9 @@ No age line and no moderation lecture in the gate (2026-10-20 launch polish): th
 | username.cardTitle | Get a username |
 | username.cardBody | Usernames make you easy to find. Register one on yap.pr. |
 | username.cardAction | Open yap.pr |
+| avatar.imgurTitle | Your profile picture may not show |
+| avatar.imgurBody | It’s stored on Imgur, which often stops Yappr from loading it, so people may see a default picture instead. To fix this, sign in on yap.pr and upload it again. |
+| avatar.imgurAction | Open yap.pr |
 | accounts.title | Accounts |
 | accounts.add | Add account |
 | signout.title | Sign out of @{name}? |

@@ -163,7 +163,7 @@ const saves = (page: Page) => page.evaluate(() => window.fixture.profileSaves)
 /** Opens the avatar editor. Image previews go through the image proxy, which is answered here. */
 async function openAvatarEditor(page: Page, query: string) {
   await page.route(/^https:\/\/wsrv\.nl\//, (route) => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect width="1" height="1"/></svg>' }))
-  await page.goto(`/?fixture=avatar&${query}`)
+  await page.goto(query.startsWith('fixture=') ? `/?${query}` : `/?fixture=avatar&${query}`)
 }
 
 /** Pastes an address over the custom image, if there is one. */
@@ -195,6 +195,12 @@ test.describe('the avatar editor while the Yappr profile is closed', () => {
     await page.getByLabel('Image URL').press('Enter')
     await expect(page.getByText('Saved to your Dash profile', { exact: true })).toBeVisible()
     expect(await saves(page)).toEqual([{ avatar: PICTURE, avatarTarget: 'dash' }])
+  })
+
+  test('says before the upload that it needs storage, and where to connect it', async ({ page }) => {
+    await openAvatarEditor(page, 'seated=0&dash=1')
+    await expect(page.getByTestId('upload-storage-hint')).toHaveText('To upload, first connect storage. Or paste an image URL.')
+    await expect(page.getByRole('link', { name: 'connect storage' })).toHaveAttribute('href', /\/settings\/?\?section=storage/)
   })
 
   test('says what is wrong with an address it cannot show, and does not save it', async ({ page }) => {
@@ -374,5 +380,27 @@ test.describe('the edit-profile dialog', () => {
     await expect(page.getByTestId('profile-dash-note')).toBeVisible()
     await expect(page.getByTestId('profile-yappr-closed')).toHaveCount(0)
     for (const label of ['Name', 'Bio', 'Pronouns', 'Location', 'Website']) await expect(page.getByLabel(label)).toBeEnabled()
+  })
+
+  test('opened on the avatar editor, it closes once the avatar is saved', async ({ page }) => {
+    await openAvatarEditor(page, 'fixture=profile&start=avatar&seated=0')
+    await expect(page.getByRole('heading', { name: 'Edit avatar' })).toBeVisible()
+    await pasteCustomImage(page)
+    await page.getByRole('button', { name: 'Save Avatar' }).click()
+    await expect(page.getByText('Saved to your Dash profile', { exact: true })).toBeVisible()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  })
+
+  test('an avatar save that lands after the form was opened keeps the edits made there', async ({ page }) => {
+    await openAvatarEditor(page, 'fixture=profile&start=avatar&seated=0&saveMs=2500')
+    await pasteCustomImage(page)
+    await page.getByRole('button', { name: 'Save Avatar' }).click()
+    await page.getByRole('button', { name: 'Back' }).click()
+    await page.getByLabel('Bio').fill('Edited while the avatar saved.')
+    await expect(page.getByText('Saved to your Dash profile', { exact: true })).toBeVisible()
+    // A closing dialog stays on the page for its 0.2 s animation.
+    await page.waitForTimeout(500)
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await expect(page.getByLabel('Bio')).toHaveValue('Edited while the avatar saved.')
   })
 })

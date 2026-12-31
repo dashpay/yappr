@@ -3,6 +3,7 @@
 import { LimitedInput } from '@/components/ui/limited-text'
 import type { TextLimits } from '@/lib/text-limits'
 
+import Link from 'next/link'
 import { useState, useRef, useCallback, useEffect } from 'react'
 import { useImageUpload } from '@/hooks/use-image-upload'
 import { useFileDrop } from '@/hooks/use-file-drop'
@@ -31,6 +32,8 @@ export interface ProfileImageUploadProps {
   urlLimits?: TextLimits
   /** Sizes the image area alone (e.g. a small logo), leaving the paste-URL row the full width. */
   previewClassName?: string
+  /** Says up front, with a link, when no storage is connected to upload to. */
+  storageHint?: boolean
   /** Offers the paste-URL row; false where the caller has its own address field. */
   pasteUrl?: boolean
 }
@@ -53,6 +56,7 @@ export function ProfileImageUpload({
   urlLimits = { maxLength: 512, maxBytes: 512 },
   previewClassName = '',
   pasteUrl = true,
+  storageHint = false,
 }: ProfileImageUploadProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const { upload, isUploading, progress, error, isProviderConnected, checkProvider, clearError } = useImageUpload()
@@ -67,11 +71,29 @@ export function ProfileImageUpload({
   const [settledUrl, setSettledUrl] = useState<string | null>(null)
   const imageLoading = Boolean(currentUrl) && settledUrl !== currentUrl
 
+  const [storageMissing, setStorageMissing] = useState(false)
   useEffect(() => {
-    checkProvider().catch(() => {
-      // Silently handle - state will be updated
-    })
-  }, [checkProvider])
+    let mounted = true
+    let checking = false
+    const check = () => {
+      if (checking) return
+      checking = true
+      checkProvider()
+        .then((connected) => { if (mounted) setStorageMissing(!connected) })
+        .catch(() => {
+          // Silently handle - state will be updated
+        })
+        .finally(() => { checking = false })
+    }
+    check()
+    if (!storageHint) return () => { mounted = false }
+    // The hint opens Settings in another tab: storage connected there counts on the way back.
+    window.addEventListener('focus', check)
+    return () => {
+      mounted = false
+      window.removeEventListener('focus', check)
+    }
+  }, [checkProvider, storageHint])
 
   const processFile = useCallback(async (file: File) => {
     setLocalError(null)
@@ -187,8 +209,9 @@ export function ProfileImageUpload({
           onLoad={() => setSettledUrl(currentUrl)}
           onError={() => setSettledUrl(currentUrl)}
           fallback={
-            <div className="absolute inset-0 flex items-center justify-center bg-gray-100 dark:bg-gray-800">
-              <PhotoIcon className="h-8 w-8 text-gray-400" />
+            <div className="absolute inset-0 flex flex-col items-center justify-center bg-gray-100 px-2 text-center dark:bg-gray-800">
+              <PhotoIcon className="mb-2 h-8 w-8 text-gray-400" />
+              <span className="text-sm text-gray-500 dark:text-gray-400">{placeholder}</span>
             </div>
           }
         />
@@ -274,6 +297,14 @@ export function ProfileImageUpload({
           </button>
         )}
       </div>
+
+      {storageHint && storageMissing && (
+        <p data-testid="upload-storage-hint" className="text-center text-sm text-gray-600 dark:text-gray-400">
+          To upload, first{' '}
+          <Link href="/settings?section=storage" target="_blank" className="font-medium text-yappr-600 underline dark:text-yappr-400">connect storage</Link>
+          . Or paste an image URL.
+        </p>
+      )}
 
       {/* URL paste toggle + input */}
       {pasteUrl && !currentUrl && !previewUrl && (

@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Toaster } from 'react-hot-toast'
 import { DpnsRegistrationWizard } from '@/components/dpns/registration-wizard'
@@ -30,6 +30,7 @@ declare global {
     }
   }
 }
+const params = new URLSearchParams(window.location.search)
 const savedDrafts: ProfileDraft[] = []
 window.fixture = { auth: fixtureAuth, settleRegistration, hasSkippedUsername, pushed: router.pushed, gate, profileSaves, savedDrafts, dashProfileSigning }
 
@@ -68,18 +69,22 @@ function AvatarFixture() {
   )
 }
 
-/** The edit-profile dialog of someone with a name and a bio; the Yappr profile is closed until a team is seated. */
+const PROFILE_DRAFT = { ...EMPTY_DRAFT, displayName: 'Alice', bio: 'Here for the launch.' }
+
+/** The edit-profile dialog of someone with a name and a bio; the Yappr profile is closed until a team is seated. `start=avatar` opens it on the avatar editor. */
 function ProfileFixture() {
+  const [open, setOpen] = useState(true)
   return (
     <EditProfileModal
-      initial={{ ...EMPTY_DRAFT, displayName: 'Alice', bio: 'Here for the launch.' }}
+      initial={open ? PROFILE_DRAFT : null}
+      startAtAvatar={params.get('start') === 'avatar'}
       userId="fixture-alice"
       avatarKey={0}
       bannerKey={0}
       isSaving={false}
       createsProfile={false}
       yapprClosed={!seatedTeam}
-      onCancel={() => undefined}
+      onCancel={() => setOpen(false)}
       onSave={(draft) => { savedDrafts.push(draft) }}
       onAvatarSaved={() => undefined}
       onBannerSaved={() => undefined}
@@ -91,7 +96,7 @@ const FIXTURES: Record<string, () => JSX.Element> = {
   dpns: DpnsFixture, compose: ComposeFixture, launch: LaunchPanel, avatar: AvatarFixture, profile: ProfileFixture,
 }
 
-const fixture = new URLSearchParams(window.location.search).get('fixture')
+const fixture = params.get('fixture')
 const Fixture = (fixture && FIXTURES[fixture]) || ModerationTeamsView
 const root = document.getElementById('root')
 if (!root) throw new Error('Fixture root is missing')

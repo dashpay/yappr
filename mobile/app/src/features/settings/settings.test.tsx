@@ -35,6 +35,7 @@ import {
 } from './ContentSettingsScreens';
 import { copy } from './copy';
 import { SettingsScreen } from './SettingsScreen';
+import { ImgurAvatarCard } from '~/features/profile/ImgurAvatarCard';
 import { UsernameScreen } from '~/features/profile/UsernameScreen';
 
 jest.mock('~/engine', () => {
@@ -167,6 +168,23 @@ describe('Settings root (SET-01)', () => {
     expect(router.push).toHaveBeenCalledWith('/settings/account');
     fireEvent.press(byId('settings-messages'));
     expect(router.push).toHaveBeenCalledWith('/settings/messages');
+    expect(screen.queryByTestId('imgur-avatar-card')).toBeNull();
+  });
+
+  it('asks an account whose avatar is on Imgur to upload it again, until every card for it is dismissed at once', async () => {
+    const avatar = { uri: 'https://i.imgur.com/AbCdEf1.jpeg', dicebear: null };
+    fakeEngine.method('profiles.get').mockResolvedValue({ id: ALICE, username: 'alice', displayName: 'Alice', avatar, hasProfile: true, stats: {} });
+    renderScreen(
+      <>
+        <SettingsScreen />
+        <ImgurAvatarCard identityId={ALICE} avatarUri={avatar.uri} />
+      </>,
+    );
+    await settle();
+
+    expect(screen.getAllByTestId('imgur-avatar-card')).toHaveLength(2);
+    fireEvent.press(screen.getAllByTestId('imgur-avatar-card-dismiss')[0]!);
+    expect(screen.queryByTestId('imgur-avatar-card')).toBeNull();
   });
 
   it('the footer chip opens the network sheet: what the network means and whether it is connected (NET-07)', () => {

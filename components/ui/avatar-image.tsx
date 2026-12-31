@@ -49,6 +49,23 @@ async function fetchAvatarUrl(userId: string): Promise<string> {
   return request
 }
 
+/** An account's avatar as stored (an image address, or the generated one's), from the same cache the avatars use; null until it is read. */
+export function useAvatarUrl(userId: string): string | null {
+  const [read, setRead] = useState<{ userId: string; url: string } | null>(null)
+
+  useEffect(() => {
+    let mounted = true
+    fetchAvatarUrl(userId)
+      .then((url) => { if (mounted) setRead({ userId, url }) })
+      .catch((error: unknown) => logger.error('Failed to fetch avatar URL:', error))
+    return () => {
+      mounted = false
+    }
+  }, [userId])
+
+  return read?.userId === userId ? read.url : avatarCache.get(userId) ?? null
+}
+
 interface AvatarImageProps {
   userId: string
   alt?: string

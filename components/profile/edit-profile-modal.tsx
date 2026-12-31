@@ -22,6 +22,8 @@ import { fieldLimits } from '@/lib/field-limits'
 interface EditProfileModalProps {
   /** The profile to edit; null keeps the dialog closed. */
   initial: ProfileDraft | null
+  /** Opens on the avatar editor, and closes once an avatar is saved there, unless the form was visited meanwhile. */
+  startAtAvatar?: boolean
   userId: string
   displayNamePlaceholder?: string
   bannerUri?: string
@@ -77,14 +79,20 @@ function fieldsOf({ displayName, bio, location, website, pronouns, nsfw }: Profi
 }
 
 function EditProfileDialog({
-  initial, requestCloseRef, userId, displayNamePlaceholder, bannerUri, avatarKey, bannerKey, isSaving, createsProfile, yapprClosed, onCancel, onSave, onAvatarSaved, onBannerSaved,
+  initial, startAtAvatar = false, requestCloseRef, userId, displayNamePlaceholder, bannerUri, avatarKey, bannerKey, isSaving, createsProfile, yapprClosed, onCancel, onSave, onAvatarSaved, onBannerSaved,
 }: Omit<EditProfileModalProps, 'initial'> & { initial: ProfileDraft; requestCloseRef: MutableRefObject<() => void> }) {
   const [fields, setFields] = useState<ProfileFields>(() => fieldsOf(initial))
   const [links, setLinks] = useState<Keyed<SocialLink>[]>(() => initial.socialLinks.map((link) => ({ key: rowKey(), ...link })))
   const [tips, setTips] = useState<Keyed<TipRow>[]>(() => initial.paymentUris.map((uri) => ({ key: rowKey(), ...tipRowFromUri(uri, DEFAULT_TIP_SCHEME) })))
   const [extrasOpen, setExtrasOpen] = useState(false)
   const [showAllErrors, setShowAllErrors] = useState(false)
-  const [view, setView] = useState<View>('form')
+  const [view, setView] = useState<View>(startAtAvatar ? 'avatar' : 'form')
+  // A ref: an avatar save can finish long after it was started, with edits made in the form since.
+  const avatarOnly = useRef(startAtAvatar)
+  const showForm = () => {
+    avatarOnly.current = false
+    setView('form')
+  }
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   const websiteMax = fieldLimits('social', 'yapprProfile', 'website').maxLength
   const [initialKey] = useState(() => draftKey({ ...initial, website: normalizeWebsite(initial.website, websiteMax) }))
@@ -102,7 +110,7 @@ function EditProfileDialog({
 
   const requestClose = () => {
     if (isSaving) return
-    if (view !== 'form') setView('form')
+    if (view !== 'form') showForm()
     else if (confirmDiscard) setConfirmDiscard(false)
     else if (dirty) setConfirmDiscard(true)
     else onCancel()
@@ -140,7 +148,7 @@ function EditProfileDialog({
       <div ref={formRef} className="flex min-h-0 flex-1 flex-col">
         <div className="flex shrink-0 items-center gap-2 border-b border-gray-200 px-2 py-2 dark:border-gray-800 sm:px-3">
           {subview ? (
-            <button type="button" aria-label="Back" onClick={() => setView('form')} className="rounded-full p-2 hover:bg-gray-100 dark:hover:bg-gray-800">
+            <button type="button" aria-label="Back" onClick={showForm} className="rounded-full p-2 hover:bg-gray-100 dark:hover:bg-gray-800">
               <ArrowLeftIcon className="h-5 w-5" />
             </button>
           ) : (
@@ -162,7 +170,7 @@ function EditProfileDialog({
         <div data-testid="edit-profile-body" className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {view === 'avatar' && (
             <div className="p-4">
-              <AvatarCustomization compact onSave={() => { onAvatarSaved(); setView('form') }} />
+              <AvatarCustomization compact onSave={() => { onAvatarSaved(); if (avatarOnly.current) onCancel(); else setView((current) => (current === 'avatar' ? 'form' : current)) }} />
             </div>
           )}
           {view === 'banner' && (

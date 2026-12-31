@@ -35,6 +35,7 @@ import * as RadioGroup from '@radix-ui/react-radio-group'
 import { SettingsSwitch } from '@/components/settings/settings-switch'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { ImgurAvatarNotice } from '@/components/profile/imgur-avatar-notice'
 import { EncryptionKeySettings } from '@/components/settings/encryption-key-settings'
 import { WalletConnectionsSettings } from '@/components/settings/wallet-connections-settings'
 import { PasskeySettings } from '@/components/settings/passkey-settings'
@@ -253,6 +254,13 @@ function SettingsPage() {
 
   const renderMainSettings = () => (
     <div className="divide-y divide-gray-200 dark:divide-gray-800">
+      {user && (
+        <ImgurAvatarNotice
+          identityId={user.identityId}
+          className="m-4"
+          onUpload={() => router.push(`/user?id=${user.identityId}&edit=avatar`)}
+        />
+      )}
       {menuSections.map((section) => (
         <button
           key={section.id}

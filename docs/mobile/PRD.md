@@ -692,6 +692,7 @@ As a user, I want to choose an avatar, so that my posts are recognizable.
 - Image link: a URL field (https or ipfs) with a live preview; an invalid or unreachable image shows "Couldn't load this image".
 - The default for every identity with no avatar is DiceBear `thumbs` seeded by the identity ID.
 - Image upload is not in 1.0.
+- An avatar on `i.imgur.com` often fails to load, because Imgur refuses the image proxy. Its owner, and nobody else, sees a card on their profile and at the top of Settings whose "Open yap.pr" opens the website's avatar editor (`/user?id=…&edit=avatar`). Dismissing it is remembered for the account and that picture.
 
 #### PROF-09 · Message from a profile · P0 · all
 As a reader, I want to message someone from their profile, so that I can talk privately.

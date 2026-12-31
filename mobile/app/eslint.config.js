@@ -25,6 +25,8 @@ const LIB_ALLOWLIST = [
   'lib/posting-opens',
   // Social-link handles as profile links. No imports at all.
   'lib/profile-links',
+  // Avatars kept on Imgur, and what their owner is told. No imports at all.
+  'lib/profile/imgur-avatar',
 ];
 /** Allowed for `import type` / `export type` only (erased at build time). */
 const LIB_TYPE_ALLOWLIST = ['lib/types'];

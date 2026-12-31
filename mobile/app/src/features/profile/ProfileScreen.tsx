@@ -40,6 +40,7 @@ import { TopTabs } from '~/ui/Tabs';
 import { PostSkeleton } from '~/ui/Skeleton';
 import { tw, useColors } from '~/ui/tokens';
 
+import { ImgurAvatarCard } from './ImgurAvatarCard';
 import { copyProfileLink, messageUser, shareProfile, toggleFollow } from './profile-actions';
 import { initialTab, looksLikeIdentityId, looksLikeName, profileTabs, type ProfileTabSpec } from './profile-format';
 import { ProfileHeader, ProfileHeaderSkeleton } from './ProfileHeader';
@@ -534,6 +535,7 @@ export function ProfileScreen({ idOrName, ownTab = false, requestedTab }: Profil
           ) : null
         }
       />
+      {isSelf ? <ImgurAvatarCard identityId={profileId} avatarUri={profile.avatar.uri} className="mx-4 mb-3" /> : null}
       {isSelf && ownTab && !profile.username ? <UsernameCard identityId={profileId} className="mx-4 mb-3" /> : null}
     </View>
   );
