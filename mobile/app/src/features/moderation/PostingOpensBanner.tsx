@@ -21,9 +21,8 @@ const STRIP = cn('min-h-9 flex-row items-center gap-2 px-4 py-2', tw.offlineBg);
  * its own once a team is seated.
  *
  * The last answer is kept on the device, so a repeat visit paints in the first
- * frame. Before there is any answer the strip takes no room: for all but a
- * contract's first days that answer is "open", so room held for it was a blank
- * gap above the feed on every launch without a remembered answer.
+ * frame. Before there is any answer the strip takes no room: the answer is
+ * nearly always "open".
  */
 function usePostingOpening() {
   const mayBeClosed = useCapabilities()?.postingMayBeClosed === true;
