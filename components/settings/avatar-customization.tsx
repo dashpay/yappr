@@ -446,6 +446,7 @@ export function AvatarCustomization({ onSave, compact = false }: AvatarCustomiza
             placeholder="Click to upload"
             previewClassName="mx-auto w-40"
             pasteUrl={false}
+            storageHint
           />
           <div>
             <label htmlFor={addressId} className="mb-2 block text-sm font-medium">Image URL</label>

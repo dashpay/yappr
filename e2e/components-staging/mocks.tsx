@@ -147,6 +147,8 @@ export const profileMock = {
   // `unreadable=1`: the image can't be fetched from its host to fingerprint it for the Dash profile.
   async updateProfile(_ownerId: string, update: UpdateUnifiedProfileData) {
     profileSaves.push(update)
+    // `saveMs`: how long the save takes to confirm.
+    await new Promise((resolve) => setTimeout(resolve, Number(params.get('saveMs') ?? 0)))
     if (params.get('unreadable') === '1' && update.avatarTarget === 'dash') throw new AvatarUnreadableError()
     // A saved avatar is what the editor reads back, as on chain.
     if (update.avatar !== undefined) {
