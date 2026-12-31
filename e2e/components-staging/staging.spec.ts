@@ -398,6 +398,9 @@ test.describe('the edit-profile dialog', () => {
     await page.getByRole('button', { name: 'Back' }).click()
     await page.getByLabel('Bio').fill('Edited while the avatar saved.')
     await expect(page.getByText('Saved to your Dash profile', { exact: true })).toBeVisible()
+    // A closing dialog stays on the page for its 0.2 s animation.
+    await page.waitForTimeout(500)
+    await expect(page.getByRole('dialog')).toBeVisible()
     await expect(page.getByLabel('Bio')).toHaveValue('Edited while the avatar saved.')
   })
 })

@@ -74,12 +74,16 @@ export function ProfileImageUpload({
   const [storageMissing, setStorageMissing] = useState(false)
   useEffect(() => {
     let mounted = true
+    let checking = false
     const check = () => {
+      if (checking) return
+      checking = true
       checkProvider()
         .then((connected) => { if (mounted) setStorageMissing(!connected) })
         .catch(() => {
           // Silently handle - state will be updated
         })
+        .finally(() => { checking = false })
     }
     check()
     if (!storageHint) return () => { mounted = false }
