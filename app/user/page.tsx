@@ -494,6 +494,13 @@ function UserProfileView({ requestedUserId, userId }: { requestedUserId: string 
     if (signInToEdit) router.replace(loginRoute(currentPagePath()))
   }, [signInToEdit, router])
 
+  // That browser may be signed in to another account. The link is kept, so it works after switching.
+  const wrongAccountToEdit = editParam === 'avatar' && userId !== null && !isAuthRestoring && Boolean(currentUser) && !isOwnProfile
+  useEffect(() => {
+    if (!wrongAccountToEdit) return
+    toast.error('You\'re signed in to a different account in this browser. Switch to this one to change its picture.', { id: 'edit-other-account', duration: 8000 })
+  }, [wrongAccountToEdit])
+
   // `?tip=<uri>` deep-links to one of the profile's payment addresses.
   useEffect(() => {
     const tipUri = searchParams.get('tip')
