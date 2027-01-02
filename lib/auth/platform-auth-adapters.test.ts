@@ -4,6 +4,9 @@ import { PlatformAuthController } from '../../vendor/platform-auth/src/core/cont
 const syncFollowedFeeds = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/services/private-feed-follower-service', () => ({ privateFeedFollowerService: { syncFollowedFeeds } }))
 vi.mock('@/lib/services/block-service', () => ({ blockService: { initializeBlockData: async () => undefined } }))
+const getUnfollowedContacts = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/services/dashpay-contacts-service', () => ({ dashPayContactsService: { getUnfollowedContacts } }))
+vi.mock('@/lib/services/private-feed-move', () => ({ adoptUnfinishedMove: async () => 0, runMove: async () => ({ success: true }) }))
 
 function installWindow() {
   const data = new Map<string, string>()
@@ -100,5 +103,52 @@ describe('stale post-login work', () => {
     privateFeedKeyStore.storeHistoryKeys(identityId, 'owner', 1, { ...keys, finalKeyGeneration: 2 })
     expect(privateFeedKeyStore.historyKeys(identityId, 'owner', 1)).toEqual(keys)
     fenced.mockRestore()
+  })
+})
+
+
+describe('the Dash Pay contacts prompt', () => {
+  const found = { contacts: [{ identityId: 'friend' }], totalMutualContacts: 1, alreadyFollowedCount: 0 }
+
+  async function signIn(identityId: string, isSessionActive = () => true): Promise<boolean> {
+    const { createYapprPlatformAuthDependencies } = await import('./platform-auth-adapters')
+    const { useDashPayContactsModal } = await import('@/hooks/use-dashpay-contacts-modal')
+    useDashPayContactsModal.getState().reset()
+    let prompt: () => Promise<void> = async () => undefined
+    const timer = vi.spyOn(window, 'setTimeout').mockImplementation(((run: () => Promise<void>) => {
+      prompt = run
+      return 0
+    }) as never)
+    syncFollowedFeeds.mockResolvedValue({ synced: [], failed: [], upToDate: [] })
+    await createYapprPlatformAuthDependencies().sideEffects?.runPostLogin(identityId, { delayMs: 0, isSessionActive })
+    timer.mockRestore()
+    await prompt()
+    return useDashPayContactsModal.getState().isOpen
+  }
+
+  it('is shown once per identity, and the contacts are not looked up again', async () => {
+    getUnfollowedContacts.mockReset().mockResolvedValue(found)
+    expect(await signIn('prompted')).toBe(true)
+    expect(await signIn('prompted')).toBe(false)
+    expect(getUnfollowedContacts).toHaveBeenCalledTimes(1)
+    expect(await signIn('someone-else')).toBe(true)
+  })
+
+  it('is still owed after a sign-in that had nobody to show, failed, or ended first', async () => {
+    getUnfollowedContacts.mockReset()
+      .mockResolvedValueOnce({ ...found, contacts: [] })
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue(found)
+    expect(await signIn('owed')).toBe(false)
+    expect(await signIn('owed')).toBe(false)
+    expect(await signIn('owed', () => false)).toBe(false)
+    expect(await signIn('owed')).toBe(true)
+  })
+
+  it('stays closed when the browser cannot remember it was shown', async () => {
+    getUnfollowedContacts.mockReset().mockResolvedValue(found)
+    const blocked = vi.spyOn(localStorage, 'setItem').mockImplementation(() => { throw new Error('blocked') })
+    expect(await signIn('blocked')).toBe(false)
+    blocked.mockRestore()
   })
 })
