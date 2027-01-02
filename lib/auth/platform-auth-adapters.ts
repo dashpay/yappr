@@ -42,6 +42,7 @@ import { deriveEncryptionKey, deriveLoginEncryptionKey } from '@/lib/crypto/deri
 import { validateDerivedKeyMatchesIdentity } from '@/lib/crypto/key-derivation'
 import { hasEncryptionKeyOnIdentity } from '@/lib/crypto/encryption-key-lookup'
 import { parsePrivateKey, privateKeyToWif } from '@/lib/crypto/wif'
+import { hasSeenContactsPrompt, rememberContactsPrompt } from '@/lib/contacts-prompt'
 import { invalidateBlockCache } from '@/lib/caches/block-cache'
 import { privateFeedKeyStore } from '@/lib/services/private-feed-key-store'
 import { extractErrorMessage } from '@/lib/error-utils'
@@ -251,6 +252,7 @@ async function runPostLogin(identityId: string, context: { delayMs: number; isSe
     }
   })
 
+  if (hasSeenContactsPrompt(identityId)) return
   window.setTimeout(async () => {
     try {
       const { dashPayContactsService } = await import('@/lib/services/dashpay-contacts-service')
@@ -258,6 +260,8 @@ async function runPostLogin(identityId: string, context: { delayMs: number; isSe
 
       if (result.contacts.length > 0) {
         const { useDashPayContactsModal } = await import('@/hooks/use-dashpay-contacts-modal')
+        // Another tab may have shown it while the contacts loaded.
+        if (!context.isSessionActive() || hasSeenContactsPrompt(identityId) || !rememberContactsPrompt(identityId)) return
         useDashPayContactsModal.getState().open()
       }
     } catch (error) {

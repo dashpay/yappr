@@ -25,6 +25,19 @@ const CONTACTS: DashPayContact[] = [
   },
 ]
 
+/** `?extra=N` adds N contacts, for a list longer than the dialog. */
+const extraContacts = Number(new URLSearchParams(window.location.search).get('extra') ?? 0)
+for (let index = 1; index <= extraContacts; index += 1) {
+  CONTACTS.push({
+    identityId: `contact-extra-${index}`,
+    displayName: `Extra Contact ${index}`,
+    username: `extracontact${index}.dash`,
+    avatarUrl: '',
+    isFollowedOnYappr: false,
+    contactRequestDate: new Date('2026-01-03T00:00:00Z'),
+  })
+}
+
 declare global {
   interface Window {
     contactsTest: {
