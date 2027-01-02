@@ -1,7 +1,7 @@
 name: iOS TestFlight retry
 
 # GitHub gives up on a job when no hosted runner picks it up, which happens to Mac jobs when capacity is
-# short. Nothing has run or been uploaded by then, so this re-runs it with the same inputs and build number.
+# short. Nothing in that attempt has run, so this re-runs it with the same inputs and build number.
 # A run that started, was cancelled by someone or failed for any other reason is left alone.
 on:
   workflow_run:

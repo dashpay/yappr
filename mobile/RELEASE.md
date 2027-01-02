@@ -393,7 +393,8 @@ wallet return and engine stay the variant's.
    which is fine only if nothing was uploaded. If GitHub had no Mac runner for
    it ("The job was not acquired by Runner"), nothing ran, and
    `ios-testflight-retry.yml` re-runs it by itself, up to four attempts in all.
-   To stop that, cancel the run while it is queued.
+   The re-run goes to the back of the queue, and testers get the last upload,
+   so cancel it if a newer upload should win.
 3. If the summary says Missing Compliance, answer it in App Store Connect as
    listed there: the app uses encryption, standard algorithms not provided by
    Apple (COMPLIANCE, Encryption export).
