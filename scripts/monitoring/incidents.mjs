@@ -20,6 +20,7 @@ function api(method, route, body) {
   if (body) args.push('--input', '-');
   return JSON.parse(execFileSync('gh', args, { encoding: 'utf8', ...(body ? { input: JSON.stringify(body) } : {}) }) || 'null');
 }
+const STATES = { pass: 'Recovered', warn: 'Warning', fail: 'Failing' };
 const marker = '<!-- yappr-read-only-monitor:v1 -->';
 const issues = [];
 for (let page = 1; ; page++) {
@@ -34,7 +35,7 @@ if (plan.some(item => item.action === 'open')) {
 }
 const runUrl = process.env.GITHUB_RUN_ID ? `https://github.com/${repo}/actions/runs/${process.env.GITHUB_RUN_ID}` : 'Local read-only monitoring run';
 for (const item of plan) {
-  const body = `${marker}\n${item.result.status === 'pass' ? 'Recovered' : 'Failing'} at ${report.checkedAt ?? new Date().toISOString()}\n\nCheck: \`${item.result.key}\`\n\n${item.result.detail.slice(0, 12000)}\n\nRun: ${runUrl}\n\nResponse guide: docs/MONITORING.md\n`;
+  const body = `${marker}\n${STATES[item.result.status]} at ${report.checkedAt ?? new Date().toISOString()}\n\nCheck: \`${item.result.key}\`\n\n${item.result.detail.slice(0, 12000)}\n\nRun: ${runUrl}\n\nResponse guide: docs/MONITORING.md\n`;
   if (item.action === 'open') {
     const issue = api('POST', 'issues', { title: item.title, labels: ['incident'], body });
     console.log(`Opened ${issue.html_url}`);

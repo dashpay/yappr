@@ -4,6 +4,8 @@ export function incidentPlan(results, existing) {
   return results.filter(result => result.status !== 'skip').map(result => {
     const title = `[monitoring] ${result.key}`;
     const issues = existing.filter(issue => issue.title === title);
-    return { title, result, issues, action: result.status === 'fail' ? (issues.length ? 'update' : 'open') : 'close' };
+    // A warning keeps an open incident current; it never opens or closes one.
+    const action = result.status === 'pass' ? 'close' : result.status === 'fail' && !issues.length ? 'open' : 'update';
+    return { title, result, issues, action };
   });
 }

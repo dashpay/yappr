@@ -185,7 +185,8 @@ Wallet sign-in on mainnet is not covered by any automated check.
   ([mobile/RELEASE.md](../mobile/RELEASE.md#mainnet-on-the-yappr-beta-record)).
 - **Monitoring variables.** Mainnet's social contract allows only its owner
   as charter leader until `MONITOR_CHARTER_LEADERS` names `production`
-  leaders, so a team that applies (possible from 2026-12-22T00:49:36Z) raises
+  leaders, so a team that applies (possible from 2026-12-22T00:49:36Z), and
+  later the leader it elects, shows as a warning on
   `chain/production/charter/…` until it is listed. `MONITOR_THRESHOLDS` now
   applies to a mainnet set at root. Incidents still open for the testnet ids
   root used to serve do not close on their own. Between the merge and its

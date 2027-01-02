@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { SITES, contractPins, contractRoles, readNetwork, schemaHash, siteTopologies, thresholds } from './config.mjs';
 import { incidentPlan } from './incident-plan.mjs';
 import { activityFilters, checkFresh, checkAppConnectGroup, countActivity } from './chain.mjs';
+import { checked } from './report.mjs';
 import { lazyChunks, mirrorInFlight, siteChecks, smokeSite } from './sites.mjs';
 
 const metadata = roles => `<meta name="yappr-contract-config" content="${JSON.stringify({ $network: { network: 'testnet' }, $topologies: siteTopologies(), ...roles }).replaceAll('"', '&quot;')}"/>`;
@@ -69,6 +70,8 @@ it('updates incidents by stable title, closes duplicates on recovery, and never 
   expect(incidentPlan([{ key: 'site/production', status: 'pass' }], existing)[0].action).toBe('close');
   expect(incidentPlan([{ key: 'site/production', status: 'skip' }], existing)).toEqual([]);
   expect(incidentPlan([{ key: 'chain/staging', status: 'fail' }], existing)[0].action).toBe('open');
+  expect(incidentPlan([{ key: 'site/production', status: 'warn' }], existing)[0].action).toBe('update');
+  expect(incidentPlan([{ key: 'chain/staging', status: 'warn' }], existing)[0]).toMatchObject({ action: 'update', issues: [] });
 });
 
 it('rejects stale proofs and old protocol data', () => {
@@ -260,6 +263,19 @@ it('counts each report once when moderation moves it between status partitions',
   });
   await expect(countActivity({ documents: { query } }, id, 'report', schema, 1000, 100)).resolves.toContain('100 retained');
   expect(query.mock.calls.map(([q]) => q.where[0][2])).toEqual([null, null, 1, 2, 3]);
+});
+
+it('reports a stale mirror together with what else is wrong with it', async () => {
+  const page = metadata({ NEXT_PUBLIC_YAPPR_CONTRACT_ID: id }) + '<script src="/_next/static/chunks/app.js"></script><script>"buildId":"01dbad0"</script>';
+  vi.stubGlobal('fetch', vi.fn(async url => String(url).startsWith('https://api.github.com/') ? new Response('', { status: 404 }) : new Response(String(url).endsWith('.js') ? id : page)));
+  const mirror = async network => {
+    const expected = { name: 'mirror', url: 'https://yappr.pages.dev/', buildId: 'abc1234', commit: 'abc1234', config: { network, env: { NEXT_PUBLIC_YAPPR_CONTRACT_ID: id }, pins: [{ id }] } };
+    const results = {};
+    await siteChecks({ sites: [expected] }, async (key, fn) => { results[key] = await checked(fn); });
+    return results['site/mirror'];
+  };
+  expect(await mirror('mainnet')).toEqual({ status: 'fail', detail: expect.stringMatching(/^buildId 01dbad0; expected abc1234 .*; also: Active network settings .*testnet.*; expected .*mainnet/) });
+  expect(await mirror('testnet')).toEqual({ status: 'fail', detail: 'buildId 01dbad0; expected abc1234 (abc1234)' });
 });
 
 describe('mirror deploy in flight', () => {

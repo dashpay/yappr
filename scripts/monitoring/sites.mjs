@@ -142,9 +142,12 @@ export async function siteChecks(manifest, record) {
       try {
         return await smokeSite(expected);
       } catch (error) {
-        const inFlight = site.name === 'mirror' && error.build && await mirrorInFlight(expected, error.build).catch(() => undefined);
+        if (site.name !== 'mirror' || !error.build) throw error;
+        const inFlight = await mirrorInFlight(expected, error.build).catch(() => undefined);
         if (inFlight) return { skip: `${inFlight}; ${error.message}` };
-        throw error;
+        // A stale build must not hide what else is wrong with it.
+        const other = await smokeSite({ ...expected, buildId: error.build }).then(() => undefined, problem => problem);
+        throw other ? new Error(`${error.message}; also: ${other.message}`) : error;
       }
     });
   }

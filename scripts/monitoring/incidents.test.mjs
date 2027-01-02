@@ -43,6 +43,9 @@ fs.writeFileSync(path, JSON.stringify(state)); console.log(JSON.stringify(result
     expect(run('fail').issues).toHaveLength(1);
     expect(run('fail').issues).toHaveLength(1);
     expect(run('skip').issues[0].state).toBe('open');
+    // A warning updates the open incident and opens none of its own.
+    expect(run('warn').issues).toMatchObject([{ state: 'open', body: expect.stringContaining('Warning at 2026-10-17') }]);
+    expect(run('warn', 'chain/production/charter/x').issues).toHaveLength(1);
     expect(run('pass', 'site/mirror').issues[0].state).toBe('open');
     expect(run('pass').issues[0].state).toBe('closed');
     expect(JSON.parse(readFileSync(statePath, 'utf8')).labels).toEqual(['incident']);
