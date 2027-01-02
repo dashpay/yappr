@@ -5,6 +5,7 @@ import { checkAppConnectGroupTrust } from 'platform-auth';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { networkPlatformVersion } from '../../lib/platform-version.mjs';
 import { expectations } from './manifest.mjs';
 import { appConnectConfig, charterLeaders, schemaHash, thresholds } from './config.mjs';
 import { fetchText } from './sites.mjs';
@@ -234,7 +235,7 @@ async function main() {
       await record(`charter/${pin.id}`, async () => {
         const allowed = charterLeaders(name, pin.id) ?? [json.ownerId];
         if (!Array.isArray(allowed) || !allowed.length || allowed.some(id => typeof id !== 'string')) throw new Error('Charter leader allowlist must be a nonempty array of identity ids');
-        election = await readElection(sdk, pin.id, pv);
+        election = await readElection(sdk, pin.id, networkPlatformVersion(PlatformVersion, sdk));
         return charterStatus(election, allowed);
       });
       await record(`seat/${pin.id}`, async () => election ? seatStatus(election) : { skip: 'The election could not be read; see the charter check' });

@@ -1,7 +1,7 @@
 // Proved reads and pure rules for a contract's moderation election.
 import { Document } from '@dashevo/evo-sdk';
+import { CHARTERS_CONTRACT_ID as CHARTERS } from '../../lib/moderation-charters/rules.mjs';
 
-export const CHARTERS = 'EG7RGfV8fDTayC2FyVr8HwdpJh3fXDbVztcfE94UmN88';
 const MAX_CONTENDERS = 100;
 
 function readApplication(bytes, charters, platformVersion) {
