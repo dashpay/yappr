@@ -36,5 +36,8 @@ jobs:
             messages="$(gh api "$api/check-runs/$job/annotations" --jq '.[].message')"
             [[ "$messages" == *'not acquired by Runner'* ]] || { echo "Job $job was not waiting for a runner, so nothing is retried."; exit 0; }
           done
+          # This job can wait for a runner too, and someone may have re-run it by hand meanwhile.
+          current="$(gh api "$api/actions/runs/$RUN_ID" --jq 'select(.status == "completed" and .conclusion == "failure") | .run_attempt')"
+          [[ "$current" == "$ATTEMPT" ]] || { echo "Attempt $ATTEMPT is no longer the run's latest failed attempt, so it is not retried."; exit 0; }
           gh api --method POST "$api/actions/runs/$RUN_ID/rerun-failed-jobs" --silent
           echo "No runner picked up attempt $ATTEMPT of [run $RUN_ID]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN_ID); re-ran it." | tee -a "$GITHUB_STEP_SUMMARY"
