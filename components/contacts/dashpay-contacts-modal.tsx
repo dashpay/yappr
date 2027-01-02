@@ -13,6 +13,7 @@ import { useDashPayContactsModal } from '@/hooks/use-dashpay-contacts-modal'
 import { useAuth } from '@/contexts/auth-context'
 import { useRequireAuth } from '@/hooks/use-require-auth'
 import { dashPayContactsService, DashPayContact } from '@/lib/services/dashpay-contacts-service'
+import { rememberContactsPrompt } from '@/lib/contacts-prompt'
 import { followService } from '@/lib/services/follow-service'
 import toast from 'react-hot-toast'
 
@@ -52,6 +53,7 @@ export function DashPayContactsModal() {
   // Load contacts when modal opens
   useEffect(() => {
     if (isOpen && user) {
+      rememberContactsPrompt(user.identityId)
       loadContacts().catch(err => logger.error('Failed to load contacts:', err))
     }
   }, [isOpen, user, loadContacts])

@@ -6,6 +6,7 @@ vi.mock('@/lib/services/private-feed-follower-service', () => ({ privateFeedFoll
 vi.mock('@/lib/services/block-service', () => ({ blockService: { initializeBlockData: async () => undefined } }))
 const getUnfollowedContacts = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/services/dashpay-contacts-service', () => ({ dashPayContactsService: { getUnfollowedContacts } }))
+vi.mock('@/lib/services/private-feed-move', () => ({ adoptUnfinishedMove: async () => 0, runMove: async () => ({ success: true }) }))
 
 function installWindow() {
   const data = new Map<string, string>()

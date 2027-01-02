@@ -260,7 +260,7 @@ async function runPostLogin(identityId: string, context: { delayMs: number; isSe
 
       if (result.contacts.length > 0) {
         const { useDashPayContactsModal } = await import('@/hooks/use-dashpay-contacts-modal')
-        // Another tab may have shown it while the contacts loaded.
+        // Settings or another tab may have shown it while the contacts loaded.
         if (!context.isSessionActive() || hasSeenContactsPrompt(identityId) || !rememberContactsPrompt(identityId)) return
         useDashPayContactsModal.getState().open()
       }

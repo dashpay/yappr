@@ -66,3 +66,10 @@ for (const { name, extra, viewport } of [
     expect(dialogBox.y + dialogBox.height).toBeLessThanOrEqual(viewport.height)
   })
 }
+
+test('counts as the one contacts prompt however it was opened', async ({ page }) => {
+  await page.goto('/dashpay-contacts-modal.html')
+  await expect(page.getByRole('dialog', { name: 'Dash Pay Contacts' }).getByText('Bob Chen')).toBeVisible()
+  const prompted = await page.evaluate(() => Object.keys(localStorage).filter((key) => key.includes('yappr_contacts_prompted:')))
+  expect(prompted).toHaveLength(1)
+})
