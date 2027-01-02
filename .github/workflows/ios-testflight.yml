@@ -47,9 +47,11 @@ permissions:
   contents: read
 
 concurrency:
-  # production and testnet upload to one record, so they queue together.
-  group: ios-testflight-${{ inputs.variant == 'production' && 'testnet' || inputs.variant }}
+  # production and testnet upload to one record, so they queue together. By default a newly queued run
+  # cancels the one already waiting; queue: max keeps them all. A public check only reads, so it never waits.
+  group: ios-testflight-${{ (inputs.distribute_only && inputs.public_group == 'check' && format('check-{0}', github.run_id)) || (inputs.variant == 'production' && 'testnet') || inputs.variant }}
   cancel-in-progress: false
+  queue: max
 
 jobs:
   distribute:
