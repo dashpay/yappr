@@ -1,0 +1,40 @@
+name: iOS TestFlight retry
+
+# GitHub gives up on a job when no hosted runner picks it up, which happens to Mac jobs when capacity is
+# short. Nothing has run or been uploaded by then, so this re-runs it with the same inputs and build number.
+# A run that started, was cancelled by someone or failed for any other reason is left alone.
+on:
+  workflow_run:
+    workflows: [iOS TestFlight]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  retry:
+    name: Re-run if no runner picked it up
+    if: ${{ github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 4 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      checks: read
+    steps:
+      - name: Re-run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY"
+          jobs="$(gh api "$api/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs" --jq '
+            .jobs | map(select(.conclusion != "success" and .conclusion != "skipped"))
+            | if length > 0 and all(.conclusion == "cancelled" and (.steps | length) == 0) then .[].id else empty end')"
+          [[ -n "$jobs" ]] || { echo "Attempt $ATTEMPT failed for another reason, so it is not retried."; exit 0; }
+          for job in $jobs; do
+            messages="$(gh api "$api/check-runs/$job/annotations" --jq '.[].message')"
+            [[ "$messages" == *'not acquired by Runner'* ]] || { echo "Job $job was not waiting for a runner, so nothing is retried."; exit 0; }
+          done
+          gh api --method POST "$api/actions/runs/$RUN_ID/rerun-failed-jobs" --silent
+          echo "No runner picked up attempt $ATTEMPT of [run $RUN_ID]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN_ID); re-ran it." | tee -a "$GITHUB_STEP_SUMMARY"

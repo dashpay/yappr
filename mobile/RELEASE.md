@@ -390,7 +390,10 @@ wallet return and engine stay the variant's.
    read the gate's evidence in the run summary.
 2. Dispatch again with `dry_run` off. If the build failed before the upload,
    start a new run rather than re-running it: a re-run keeps the run number,
-   which is fine only if nothing was uploaded.
+   which is fine only if nothing was uploaded. If GitHub had no Mac runner for
+   it ("The job was not acquired by Runner"), nothing ran, and
+   `ios-testflight-retry.yml` re-runs it by itself, up to four attempts in all.
+   To stop that, cancel the run while it is queued.
 3. If the summary says Missing Compliance, answer it in App Store Connect as
    listed there: the app uses encryption, standard algorithms not provided by
    Apple (COMPLIANCE, Encryption export).
@@ -401,6 +404,8 @@ wallet return and engine stay the variant's.
    group → Builds → +).
 
 GitHub offers the dispatch from the default branch's copy of the workflow.
+Runs for the same app record wait for each other, and none is dropped. A
+`public_group: check` only reads, so it doesn't wait for them.
 
 **The public link** belongs to the external group **Yappr Public**. Uploads never
 reach it on their own. Dispatch with `distribute_only`, the `build_number` and
