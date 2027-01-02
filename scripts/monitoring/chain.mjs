@@ -5,11 +5,13 @@ import { checkAppConnectGroupTrust } from 'platform-auth';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { networkPlatformVersion } from '../../lib/platform-version.mjs';
 import { expectations } from './manifest.mjs';
 import { appConnectConfig, charterLeaders, schemaHash, thresholds } from './config.mjs';
 import { fetchText } from './sites.mjs';
+import { charterStatus, readElection, seatStatus } from './charter-election.mjs';
+import { checked } from './report.mjs';
 
-const CHARTERS = 'EG7RGfV8fDTayC2FyVr8HwdpJh3fXDbVztcfE94UmN88';
 const DPNS = 'GWRSAVFMjXx8HpQFaNJMqBV7MBgMK4br5UESsB4S31Ec';
 // System contracts (DPNS, DashPay, token history) are owned by the all-zero identifier, which holds no credits.
 const SYSTEM_OWNER = '11111111111111111111111111111111';
@@ -148,9 +150,7 @@ async function main() {
   if (!config) throw new Error(`Deployment artifact has no ${name} network expectations`);
   async function record(suffix, fn) {
     const start = Date.now();
-    let result;
-    try { result = { key: `chain/${name}/${suffix}`, status: 'pass', detail: await fn() }; }
-    catch (error) { result = { key: `chain/${name}/${suffix}`, status: 'fail', detail: String(error.message ?? error) }; }
+    const result = { key: `chain/${name}/${suffix}`, ...await checked(fn) };
     console.log(JSON.stringify({ ...result, ms: Date.now() - start }));
     return result;
   }
@@ -231,23 +231,14 @@ async function main() {
         if (credits < BigInt(limits.POT_MIN_CREDITS) || credits > BigInt(limits.POT_MAX_CREDITS)) throw new Error(`Moderation pot ${credits} credits outside ${limits.POT_MIN_CREDITS}..${limits.POT_MAX_CREDITS}`);
         return `${credits} credits; last claim epoch ${pots.moderators.lastClaimEpoch ?? 'never'}`;
       });
+      let election;
       await record(`charter/${pin.id}`, async () => {
         const allowed = charterLeaders(name, pin.id) ?? [json.ownerId];
         if (!Array.isArray(allowed) || !allowed.length || allowed.some(id => typeof id !== 'string')) throw new Error('Charter leader allowlist must be a nonempty array of identity ids');
-        const state = await sdk.voting.contestedResourceVoteState({ dataContractId: CHARTERS, documentTypeName: 'electedCharter', indexName: 'byTargetContract', indexValues: [pin.id], resultType: 'documentsAndVoteTally', limit: 100 });
-        try {
-          const contenders = state.contenders.map(contender => contender.identityId.toBase58());
-          const rival = contenders.filter(id => !allowed.includes(id));
-          const winner = state.winner;
-          const winnerId = winner?.identityId?.toBase58();
-          if (winnerId && !allowed.includes(winnerId)) rival.push(winnerId);
-          if (rival.length || contenders.length >= 100) throw new Error(`Unexpected charter leaders: ${rival.join(', ') || 'contender list saturated'}; allowed ${allowed.join(', ')}`);
-          const team = await sdk.moderationCharters.team(pin.id);
-          const leader = team?.leaderId.toBase58();
-          if (leader && !allowed.includes(leader)) throw new Error(`Seated leader outside allowlist: ${leader}`);
-          return `${contenders.length} contenders; allowed ${allowed.join(', ')}; seated ${team ? 'yes' : 'no (election pending)'}`;
-        } finally { state.free(); }
+        election = await readElection(sdk, pin.id, networkPlatformVersion(PlatformVersion, sdk));
+        return charterStatus(election, allowed);
       });
+      await record(`seat/${pin.id}`, async () => election ? seatStatus(election) : { skip: 'The election could not be read; see the charter check' });
     }
     for (const type of ['post', 'report']) {
       const schema = json.documentSchemas?.[type];

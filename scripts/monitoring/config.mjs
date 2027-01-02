@@ -66,7 +66,7 @@ const RECORDED_LEADERS = JSON.parse(readFileSync(new URL('./charter-leaders.json
 
 // Approved team leaders per target contract. /staging has the seated testnet
 // teams in docs/TESTNET_RELEASE.md; every other contract (mainnet's included)
-// allows only its owner unless MONITOR_CHARTER_LEADERS names it.
+// approves only its owner unless MONITOR_CHARTER_LEADERS names it.
 export function charterLeaders(network, contractId, env = process.env) {
   const configured = JSON.parse(env.MONITOR_CHARTER_LEADERS || '{}');
   return configured[network]?.[contractId] ?? (NETWORKS[network] === '.env.testnet' ? RECORDED_LEADERS.testnet[contractId] : undefined);
