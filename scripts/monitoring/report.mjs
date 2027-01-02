@@ -19,6 +19,15 @@ export async function checked(fn) {
   } catch (error) { return { status: 'fail', detail: String(error.message ?? error) }; }
 }
 
+/** The results a worker printed, one JSON object a line, whose keys start with `prefix`. */
+export function workerResults(stdout, prefix) {
+  return stdout.split('\n').flatMap(text => {
+    let result;
+    try { result = JSON.parse(text); } catch { return []; }
+    return result?.key?.startsWith(prefix) && ['pass', 'warn', 'fail', 'skip'].includes(result.status) ? [result] : [];
+  });
+}
+
 const line = result => `- **${result.status.toUpperCase()}** ${result.key}: ${result.detail.replaceAll('\n', ' ')}`;
 
 export function summary(results) {

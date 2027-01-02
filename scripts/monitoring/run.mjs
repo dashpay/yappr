@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NETWORKS, thresholds } from './config.mjs';
 import { siteChecks } from './sites.mjs';
-import { annotations, checked, runFailed, summary } from './report.mjs';
+import { annotations, checked, runFailed, summary, workerResults } from './report.mjs';
 
 const args = process.argv.slice(2);
 const option = key => args.includes(key) ? args[args.indexOf(key) + 1] : undefined;
@@ -26,10 +26,7 @@ async function worker(network) {
     execFile(process.execPath, [script, network, ...(manifestPath && existsSync(manifestPath) ? [resolve(manifestPath)] : [])], { cwd: process.cwd(), env: Object.fromEntries(Object.entries(process.env).filter(([key]) => key.startsWith('MONITOR_') || ['PATH', 'HOME', 'NODE_EXTRA_CA_CERTS'].includes(key))), timeout: 240000, maxBuffer: 2 * 1024 * 1024 }, (error, stdout, stderr) => {
       let count = 0;
       let onlySkips = true;
-      for (const line of stdout.split('\n')) {
-        let result;
-        try { result = JSON.parse(line); } catch { continue; }
-        if (!result.key?.startsWith(`chain/${network}`) || !['pass', 'warn', 'fail', 'skip'].includes(result.status)) continue;
+      for (const result of workerResults(stdout, `chain/${network}`)) {
         add({ ...result, key: chainKey(result.key) }); count++;
         if (result.status !== 'skip') onlySkips = false;
       }

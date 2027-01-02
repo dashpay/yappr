@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { annotations, checked, runFailed, summary } from './report.mjs';
+import { annotations, checked, runFailed, summary, workerResults } from './report.mjs';
 
 const pass = { key: 'site/production', status: 'pass', detail: 'ok' };
 const warn = { key: 'chain/production/charter/x', status: 'warn', detail: 'pending' };
@@ -11,6 +11,12 @@ it('turns what a check returns or throws into its status', async () => {
   expect(await checked(async () => ({ warn: 'look' }))).toEqual({ status: 'warn', detail: 'look' });
   expect(await checked(async () => ({ skip: 'later' }))).toEqual({ status: 'skip', detail: 'later' });
   expect(await checked(async () => { throw new Error('broken'); })).toEqual({ status: 'fail', detail: 'broken' });
+});
+
+it('reads every status a worker prints, and nothing else', () => {
+  const printed = ['pass', 'warn', 'fail', 'skip'].map(status => ({ key: 'chain/staging/x', status, detail: '' }));
+  const noise = ['not json', 'null', '', JSON.stringify({ key: 'chain/testing/x', status: 'pass' }), JSON.stringify({ key: 'chain/staging/x', status: 'odd' })];
+  expect(workerResults([...noise, ...printed.map(result => JSON.stringify(result))].join('\n'), 'chain/staging')).toEqual(printed);
 });
 
 it('fails the run on any failure but the mirror\'s', () => {

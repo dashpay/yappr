@@ -4,9 +4,10 @@ import { charterStatus, readElection, seatStatus } from './charter-election.mjs'
 
 const target = 'target';
 const owner = 'owner';
-const application = (id, changes) => ({ id: `charter-${id}`, owner: id, target, proposal: `proposal-${id}`, ...changes });
-const contender = (id, changes) => ({ id, votes: 0, application: application(id, changes) });
-const seat = (leader, changes) => ({ leader, id: `charter-${leader}`, proposal: `proposal-${leader}`, ...changes });
+const contender = (id, changes) => ({ id, votes: 0, application: { owner: id, target, ...changes } });
+// Platform keeps no application documents once a contest is decided.
+const decided = id => ({ id, votes: 0, application: null });
+const seat = leader => ({ leader, charter: `charter-${leader}` });
 const won = id => ({ kind: 'WonByIdentity', id });
 const election = changes => ({ targetId: target, contenders: [], winner: null, seated: null, ...changes });
 afterEach(() => vi.restoreAllMocks());
@@ -33,26 +34,23 @@ describe('a pending election', () => {
 });
 
 describe('a seated leader', () => {
-  const seated = election({ contenders: [contender('alice'), contender('bob')], winner: won('alice'), seated: seat('alice') });
+  const seated = election({ contenders: [decided('alice'), decided('bob')], winner: won('alice'), seated: seat('alice') });
   it('is a warning until approved when it won the election', () => {
     expect(seatStatus(seated)).toBe('Seated leader alice won the election (charter charter-alice)');
     expect(charterStatus(seated, [owner])).toEqual({ warn: 'Seated leader alice is not an approved leader; approved owner' });
     expect(charterStatus(seated, ['alice'])).toBe('Seated leader alice is approved');
-    expect(seatStatus({ ...seated, contenders: [] })).toContain('won the election');
   });
   it.each([
     ['no winner', { winner: null }, 'has no winner'],
     ['a locked contest', { winner: { kind: 'Locked', id: null } }, 'ended Locked'],
     ['a contest without a winner', { winner: { kind: 'NoWinner', id: null } }, 'ended NoWinner'],
     ['another winner', { winner: won('bob') }, 'the contest was won by bob'],
-    ['another charter', { seated: seat('alice', { id: 'forged' }) }, 'Seated charter forged is not the application'],
-    ['another proposal', { seated: seat('alice', { proposal: 'forged' }) }, 'is not the application'],
   ])('fails with %s, approved or not', (_, changes, message) => {
     expect(() => seatStatus({ ...seated, ...changes })).toThrow(message);
   });
   it('fails when the winner was never seated, and warns when the contest elected nobody', () => {
     expect(() => seatStatus(election({ winner: won('alice') }))).toThrow('won by alice, but no team is seated');
-    const locked = election({ contenders: [contender('alice')], winner: { kind: 'Locked', id: null } });
+    const locked = election({ contenders: [decided('alice')], winner: { kind: 'Locked', id: null } });
     expect(seatStatus(locked)).toBe('No team seated');
     expect(charterStatus(locked, [owner])).toEqual({ warn: 'The contest ended Locked and no team is seated' });
   });
@@ -60,13 +58,13 @@ describe('a seated leader', () => {
 
 describe('reading the election', () => {
   const identifier = id => ({ toBase58: () => id });
-  const state = winner => ({ contenders: [{ identityId: identifier('alice'), voteTally: 2, serializedDocument: new Uint8Array([1]) }], winner: winner && { kind: 'WonByIdentity', identityId: identifier(winner) }, free: vi.fn() });
+  const state = winner => ({ contenders: [{ identityId: identifier('alice'), voteTally: 2, serializedDocument: winner ? undefined : new Uint8Array([1]) }], winner: winner && { kind: 'WonByIdentity', identityId: identifier(winner) }, free: vi.fn() });
   const sdkWith = (states, leader) => ({
     contracts: { fetch: vi.fn(async () => ({ free: vi.fn() })) },
     voting: { contestedResourceVoteState: vi.fn(async () => states.shift()) },
-    moderationCharters: { team: vi.fn(async () => leader && { leaderId: identifier(leader), electedCharterId: identifier(`charter-${leader}`), submittedCharterId: identifier(`proposal-${leader}`), free: vi.fn() }) },
+    moderationCharters: { team: vi.fn(async () => leader && { leaderId: identifier(leader), electedCharterId: identifier(`charter-${leader}`), free: vi.fn() }) },
   });
-  const decoded = () => vi.spyOn(Document, 'fromBytes').mockReturnValue({ toJSON: () => ({ $id: 'charter-alice', $ownerId: 'alice', targetContractId: target, submittedCharterId: 'proposal-alice' }), free: vi.fn() });
+  const decoded = () => vi.spyOn(Document, 'fromBytes').mockReturnValue({ toJSON: () => ({ $ownerId: 'alice', targetContractId: target }), free: vi.fn() });
 
   it('reads applicants with the application each one filed', async () => {
     decoded();

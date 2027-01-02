@@ -10,7 +10,7 @@ function readApplication(bytes, charters, platformVersion) {
   try {
     document = Document.fromBytes(bytes, charters, 'electedCharter', platformVersion);
     const json = document.toJSON(platformVersion);
-    return { id: json.$id, owner: json.$ownerId, target: json.targetContractId, proposal: json.submittedCharterId };
+    return { owner: json.$ownerId, target: json.targetContractId };
   } catch { return null; } finally { document?.free(); }
 }
 
@@ -32,7 +32,7 @@ export async function readElection(sdk, targetId, platformVersion) {
   try {
     let contest = await readContest(sdk, targetId, charters, platformVersion);
     const team = await sdk.moderationCharters.team(targetId);
-    const seated = team ? { leader: team.leaderId.toBase58(), id: team.electedCharterId.toBase58(), proposal: team.submittedCharterId.toBase58() } : null;
+    const seated = team ? { leader: team.leaderId.toBase58(), charter: team.electedCharterId.toBase58() } : null;
     team?.free();
     // The contest may have been awarded between the two reads.
     if (seated && !contest.winner) contest = await readContest(sdk, targetId, charters, platformVersion);
@@ -41,7 +41,7 @@ export async function readElection(sdk, targetId, platformVersion) {
 }
 
 /** Throws unless the seat is empty or held by the leader the contest elected. */
-export function seatStatus({ contenders, winner, seated }) {
+export function seatStatus({ winner, seated }) {
   const elected = winner?.kind === 'WonByIdentity' ? winner.id : null;
   if (!seated) {
     if (elected) throw new Error(`Contest won by ${elected}, but no team is seated`);
@@ -49,9 +49,7 @@ export function seatStatus({ contenders, winner, seated }) {
   }
   if (!elected) throw new Error(`Seated leader ${seated.leader} did not come from an election: the contest ${winner ? `ended ${winner.kind}` : 'has no winner'}`);
   if (elected !== seated.leader) throw new Error(`Seated leader ${seated.leader} did not win the election: the contest was won by ${elected}`);
-  const application = contenders.find(contender => contender.id === elected)?.application;
-  if (application && (application.id !== seated.id || application.proposal !== seated.proposal)) throw new Error(`Seated charter ${seated.id} is not the application ${application.id} that won the election`);
-  return `Seated leader ${seated.leader} won the election (charter ${seated.id})`;
+  return `Seated leader ${seated.leader} won the election (charter ${seated.charter})`;
 }
 
 /**
